@@ -1,0 +1,171 @@
+import { basename } from 'path'
+import type { Llama, LlamaChatSession, LlamaContext, LlamaModel } from 'node-llama-cpp'
+
+export interface LoadModelResult {
+  modelPath: string
+  modelName: string
+}
+
+export interface SendMessageOptions {
+  temperature?: number
+  systemPrompt?: string
+}
+
+class LocalLLMService {
+  private llama: Llama | null = null
+  private model: LlamaModel | null = null
+  private context: LlamaContext | null = null
+  private session: LlamaChatSession | null = null
+  private currentModelPath: string | null = null
+  private currentSystemPrompt: string | undefined = undefined
+  private abortController: AbortController | null = null
+  private generating = false
+
+  async loadModel(modelPath: string, systemPrompt?: string): Promise<LoadModelResult> {
+    if (this.generating) {
+      this.stopGeneration()
+    }
+
+    await this.disposeModelResources()
+
+    const { getLlama, LlamaChatSession } = await import('node-llama-cpp')
+
+    if (!this.llama) {
+      this.llama = await getLlama()
+    }
+
+    this.model = await this.llama.loadModel({ modelPath })
+    this.context = await this.model.createContext()
+
+    const normalizedPrompt = systemPrompt?.trim() || undefined
+    this.session = new LlamaChatSession({
+      contextSequence: this.context.getSequence(),
+      systemPrompt: normalizedPrompt
+    })
+
+    this.currentModelPath = modelPath
+    this.currentSystemPrompt = normalizedPrompt
+
+    return {
+      modelPath,
+      modelName: basename(modelPath)
+    }
+  }
+
+  async sendMessage(
+    prompt: string,
+    options: SendMessageOptions,
+    onToken: (token: string) => void
+  ): Promise<{ aborted: boolean }> {
+    if (!this.session || !this.context) {
+      throw new Error('No model loaded. Please select a .gguf model first.')
+    }
+
+    if (this.generating) {
+      throw new Error('Generation is already in progress.')
+    }
+
+    const normalizedPrompt = options.systemPrompt?.trim() || undefined
+    // If no user turns have happened yet and systemPrompt changed, recreate the session cleanly.
+    const history = this.session.getChatHistory()
+    const hasUserMessages = history.some((item) => item.type === 'user')
+    if (!hasUserMessages && normalizedPrompt !== this.currentSystemPrompt) {
+      await this.recreateSession(normalizedPrompt)
+    }
+
+    this.generating = true
+    this.abortController = new AbortController()
+    const signal = this.abortController.signal
+
+    try {
+      await this.session.prompt(prompt, {
+        temperature: options.temperature,
+        signal,
+        stopOnAbortSignal: true,
+        onTextChunk: (chunk) => {
+          onToken(chunk)
+        }
+      })
+
+      return { aborted: signal.aborted }
+    } finally {
+      this.generating = false
+      this.abortController = null
+    }
+  }
+
+  stopGeneration(): void {
+    if (this.abortController && !this.abortController.signal.aborted) {
+      this.abortController.abort()
+    }
+  }
+
+  async resetChat(systemPrompt?: string): Promise<void> {
+    if (this.generating) {
+      this.stopGeneration()
+    }
+
+    if (!this.context) {
+      this.currentSystemPrompt = systemPrompt?.trim() || undefined
+      return
+    }
+
+    const normalizedPrompt =
+      systemPrompt !== undefined ? systemPrompt.trim() || undefined : this.currentSystemPrompt
+
+    await this.recreateSession(normalizedPrompt)
+  }
+
+  getModelInfo(): LoadModelResult | null {
+    if (!this.currentModelPath) return null
+    return {
+      modelPath: this.currentModelPath,
+      modelName: basename(this.currentModelPath)
+    }
+  }
+
+  async dispose(): Promise<void> {
+    this.stopGeneration()
+    await this.disposeModelResources()
+    if (this.llama) {
+      await this.llama.dispose()
+      this.llama = null
+    }
+  }
+
+  private async recreateSession(systemPrompt?: string): Promise<void> {
+    if (!this.context) return
+
+    const { LlamaChatSession } = await import('node-llama-cpp')
+
+    if (this.session) {
+      this.session.dispose({ disposeSequence: true })
+      this.session = null
+    }
+
+    this.session = new LlamaChatSession({
+      contextSequence: this.context.getSequence(),
+      systemPrompt
+    })
+    this.currentSystemPrompt = systemPrompt
+  }
+
+  private async disposeModelResources(): Promise<void> {
+    if (this.session) {
+      this.session.dispose({ disposeSequence: true })
+      this.session = null
+    }
+    if (this.context) {
+      await this.context.dispose()
+      this.context = null
+    }
+    if (this.model) {
+      await this.model.dispose()
+      this.model = null
+    }
+    this.currentModelPath = null
+  }
+}
+
+export const llmService = new LocalLLMService()
+
