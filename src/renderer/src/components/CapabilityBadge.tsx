@@ -5,17 +5,38 @@ interface CapabilityBadgeProps {
 
 interface CapabilityMeta {
   label: string
-  className: string
+  classes: string
 }
 
 const CAPABILITY_META: Record<string, CapabilityMeta> = {
-  vision: { label: 'Vision', className: 'cap-vision' },
-  'tool-use': { label: 'Tool Use', className: 'cap-tool-use' },
-  reasoning: { label: 'Reasoning', className: 'cap-reasoning' },
-  code: { label: 'Code', className: 'cap-code' },
-  math: { label: 'Math', className: 'cap-math' },
-  multilingual: { label: 'Multilingual', className: 'cap-multilingual' },
-  conversational: { label: 'Chat', className: 'cap-chat' }
+  vision: {
+    label: 'Vision',
+    classes: 'bg-yellow-500/15 border-yellow-500/45 text-yellow-400'
+  },
+  'tool-use': {
+    label: 'Tool Use',
+    classes: 'bg-blue-500/15 border-blue-500/45 text-blue-400'
+  },
+  reasoning: {
+    label: 'Reasoning',
+    classes: 'bg-green-500/15 border-green-500/45 text-green-400'
+  },
+  code: {
+    label: 'Code',
+    classes: 'bg-purple-500/15 border-purple-500/45 text-purple-400'
+  },
+  math: {
+    label: 'Math',
+    classes: 'bg-rose-500/15 border-rose-500/45 text-rose-400'
+  },
+  multilingual: {
+    label: 'Multilingual',
+    classes: 'bg-cyan-500/15 border-cyan-500/45 text-cyan-400'
+  },
+  conversational: {
+    label: 'Chat',
+    classes: 'bg-teal-500/15 border-teal-500/45 text-teal-400'
+  }
 }
 
 function CapabilityIcon({ capability }: { capability: string }): React.JSX.Element {
@@ -72,11 +93,16 @@ function CapabilityIcon({ capability }: { capability: string }): React.JSX.Eleme
 
 export function CapabilityBadge({ capability, compact = false }: CapabilityBadgeProps): React.JSX.Element {
   const key = capability.toLowerCase()
-  const meta = CAPABILITY_META[key] ?? { label: capability, className: 'cap-chat' }
+  const meta = CAPABILITY_META[key] ?? {
+    label: capability,
+    classes: 'bg-teal-500/15 border-teal-500/45 text-teal-400'
+  }
 
   return (
     <span
-      className={`cap-badge ${meta.className} ${compact ? 'compact' : ''}`}
+      className={`inline-flex items-center border font-semibold ${meta.classes} ${
+        compact ? 'w-5 h-5 justify-center rounded-full p-0.5' : 'gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px]'
+      }`}
       title={meta.label}
     >
       <CapabilityIcon capability={key} />
@@ -84,4 +110,3 @@ export function CapabilityBadge({ capability, compact = false }: CapabilityBadge
     </span>
   )
 }
-

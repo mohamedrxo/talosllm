@@ -32,7 +32,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
 
   return (
     <div
-      className={`model-vendor-icon vendor-${vendor}`}
+      className="inline-flex items-center justify-center rounded-lg bg-[#111318] border border-[#2a303d] shrink-0"
       style={{ width: size, height: size }}
       aria-hidden="true"
     >

@@ -224,14 +224,21 @@ function App(): React.JSX.Element {
     }
   }
 
+  const navBtnBase =
+    'flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-[13px] text-left cursor-pointer transition-colors'
+
   return (
-    <div className="lms-layout">
-      {/* Left Sidebar (LM Studio style) */}
-      <aside className="lms-sidebar">
-        <nav className="lms-nav">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#111318] text-[#e6e8ee]">
+      {/* Left Sidebar */}
+      <aside className="w-[225px] shrink-0 flex flex-col bg-[#161920] border-r border-[#262b36] px-2.5 py-3 gap-3.5">
+        <nav className="flex flex-col gap-1">
           <button
             type="button"
-            className={`lms-nav-btn ${activeView === 'chat' ? 'active' : ''}`}
+            className={`${navBtnBase} ${
+              activeView === 'chat'
+                ? 'bg-blue-600 text-white font-semibold'
+                : 'text-gray-400 font-medium hover:bg-[#212631] hover:text-gray-100'
+            }`}
             onClick={() => setActiveView('chat')}
           >
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
@@ -242,7 +249,11 @@ function App(): React.JSX.Element {
 
           <button
             type="button"
-            className={`lms-nav-btn ${activeView === 'library' ? 'active' : ''}`}
+            className={`${navBtnBase} ${
+              activeView === 'library'
+                ? 'bg-blue-600 text-white font-semibold'
+                : 'text-gray-400 font-medium hover:bg-[#212631] hover:text-gray-100'
+            }`}
             onClick={() => setActiveView('library')}
           >
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
@@ -254,7 +265,11 @@ function App(): React.JSX.Element {
 
           <button
             type="button"
-            className={`lms-nav-btn ${activeView === 'search' ? 'active' : ''}`}
+            className={`${navBtnBase} ${
+              activeView === 'search'
+                ? 'bg-blue-600 text-white font-semibold'
+                : 'text-gray-400 font-medium hover:bg-[#212631] hover:text-gray-100'
+            }`}
             onClick={() => setActiveView('search')}
           >
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
@@ -266,40 +281,39 @@ function App(): React.JSX.Element {
         </nav>
 
         {activeView === 'search' && (
-          <div className="lms-sidebar-filters">
-            <div className="lms-filter-group">
-              <div className="lms-filter-title">SORT BY</div>
-              <button
-                type="button"
-                className={`lms-sidebar-sort ${sort === 'downloads' ? 'active' : ''}`}
-                onClick={() => setSort('downloads')}
-              >
-                <span>Most Downloads</span>
-                {sort === 'downloads' && <span className="lms-check">✓</span>}
-              </button>
-              <button
-                type="button"
-                className={`lms-sidebar-sort ${sort === 'likes' ? 'active' : ''}`}
-                onClick={() => setSort('likes')}
-              >
-                <span>Most Likes</span>
-                {sort === 'likes' && <span className="lms-check">✓</span>}
-              </button>
-              <button
-                type="button"
-                className={`lms-sidebar-sort ${sort === 'lastModified' ? 'active' : ''}`}
-                onClick={() => setSort('lastModified')}
-              >
-                <span>Recently Updated</span>
-                {sort === 'lastModified' && <span className="lms-check">✓</span>}
-              </button>
+          <div className="flex flex-col gap-4 pt-3 border-t border-[#262b36] overflow-y-auto">
+            <div className="flex flex-col gap-1.5">
+              <div className="px-2 text-[11px] font-semibold tracking-wider text-gray-500">
+                SORT BY
+              </div>
+              {(
+                [
+                  ['downloads', 'Most Downloads'],
+                  ['likes', 'Most Likes'],
+                  ['lastModified', 'Recently Updated']
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`flex items-center justify-between w-full px-2.5 py-1.5 rounded-md text-[13px] text-left cursor-pointer transition-colors ${
+                    sort === key
+                      ? 'bg-[#25344f] text-white font-medium'
+                      : 'text-gray-400 hover:bg-[#212631] hover:text-gray-200'
+                  }`}
+                  onClick={() => setSort(key)}
+                >
+                  <span>{label}</span>
+                  {sort === key && <span className="text-blue-400 font-bold">✓</span>}
+                </button>
+              ))}
             </div>
           </div>
         )}
 
-        <div className="lms-sidebar-footer">
+        <div className="mt-auto pt-2.5 border-t border-[#262b36]">
           {systemStats && (
-            <div className="lms-sidebar-stats">
+            <div className="flex flex-col gap-2">
               <ResourceGraph
                 label="CPU"
                 valueText={`${systemStats.cpuPercent}%`}
@@ -317,40 +331,48 @@ function App(): React.JSX.Element {
         </div>
       </aside>
 
-      {/* Main Content Area (switches based on sidebar button) */}
-      <div className="lms-main">
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
         {activeView === 'chat' ? (
-          <div className="app-shell">
-            <header className="top-bar chat-top-bar">
-              <div className="chat-top-spacer" />
+          <div className="flex flex-col h-full w-full">
+            <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 bg-[#181b22] border-b border-[#262b36] shrink-0">
+              <div className="min-w-0" />
 
-              <div className="chat-model-picker" ref={modelMenuRef}>
+              <div className="relative justify-self-center" ref={modelMenuRef}>
                 <button
                   type="button"
-                  className="chat-model-btn"
+                  className="inline-flex items-center gap-2 max-w-[420px] px-3.5 py-1.5 rounded-lg border border-[#2e3442] bg-[#21252e] text-gray-100 text-[13px] font-semibold cursor-pointer hover:bg-[#292e39] hover:border-[#464e62] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                   onClick={() => void toggleModelMenu()}
                   disabled={isLoadingModel || isGenerating}
                   title={modelName ?? 'Choose a model from your library'}
                 >
                   <span
-                    className={`status-dot ${isLoadingModel ? 'loading' : modelName ? 'loaded' : ''}`}
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      isLoadingModel
+                        ? 'bg-amber-500 animate-pulse'
+                        : modelName
+                          ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]'
+                          : 'bg-gray-500'
+                    }`}
                   />
-                  <span className="chat-model-btn-text">
+                  <span className="truncate">
                     {isLoadingModel
                       ? 'Loading model...'
                       : modelName
                         ? modelName
                         : 'Select a model to load'}
                   </span>
-                  <span className="lms-dropdown-chevron">▾</span>
+                  <span className="text-xs text-gray-400">▾</span>
                 </button>
 
                 {isModelMenuOpen && (
-                  <div className="chat-model-menu">
-                    <div className="lms-dropdown-header">Library Models</div>
-                    <div className="lms-dropdown-options">
+                  <div className="absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 w-[420px] max-w-[90vw] z-45 rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl overflow-hidden">
+                    <div className="px-3 py-2 text-xs font-semibold text-gray-200 border-b border-[#2b2f39] bg-[#242730]">
+                      Library Models
+                    </div>
+                    <div className="max-h-60 overflow-y-auto p-1 flex flex-col gap-0.5">
                       {libraryModels.length === 0 ? (
-                        <div className="chat-menu-empty">
+                        <div className="py-5 px-3.5 text-center text-[13px] text-gray-400">
                           No downloaded models in your Library yet.
                         </div>
                       ) : (
@@ -358,29 +380,35 @@ function App(): React.JSX.Element {
                           <button
                             key={model.path}
                             type="button"
-                            className={`lms-dropdown-option ${modelName === model.name ? 'selected' : ''}`}
+                            className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-md text-left text-[12.5px] cursor-pointer transition-colors ${
+                              modelName === model.name
+                                ? 'bg-[#2e3446] text-white'
+                                : 'text-gray-200 hover:bg-[#2a2e38]'
+                            }`}
                             onClick={() => void loadModelFromPath(model.path)}
                           >
-                            <div className="lms-dropdown-left">
+                            <div className="flex items-center gap-2 min-w-0">
                               <ModelIcon modelId={model.name} size={22} />
-                              <span className="lms-dropdown-name" title={model.name}>
+                              <span className="truncate font-medium" title={model.name}>
                                 {model.name}
                               </span>
                               {model.quantization && (
-                                <span className="lms-quant-pill">{model.quantization}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-slate-300 text-[11px] font-mono shrink-0">
+                                  {model.quantization}
+                                </span>
                               )}
                             </div>
-                            <span className="lms-dropdown-size">
+                            <span className="text-xs text-gray-400 tabular-nums shrink-0">
                               {formatGB(model.sizeBytes)} GB
                             </span>
                           </button>
                         ))
                       )}
                     </div>
-                    <div className="chat-model-menu-footer">
+                    <div className="flex justify-between gap-2 px-3 py-2.5 border-t border-[#2b2f39] bg-[#191c22]">
                       <button
                         type="button"
-                        className="btn"
+                        className="flex-1 px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
                         onClick={() => {
                           setIsModelMenuOpen(false)
                           setActiveView('library')
@@ -390,7 +418,7 @@ function App(): React.JSX.Element {
                       </button>
                       <button
                         type="button"
-                        className="btn btn-primary"
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 transition-colors"
                         onClick={() => {
                           setIsModelMenuOpen(false)
                           setActiveView('search')
@@ -403,10 +431,10 @@ function App(): React.JSX.Element {
                 )}
               </div>
 
-              <div className="top-actions">
+              <div className="justify-self-end flex items-center gap-2">
                 <button
                   type="button"
-                  className="btn"
+                  className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                   onClick={() => void handleNewChat()}
                   disabled={isLoadingModel || messages.length === 0}
                 >
@@ -416,11 +444,14 @@ function App(): React.JSX.Element {
             </header>
 
             {error && (
-              <div className="error-banner" role="alert">
+              <div
+                className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-600/15 border-b border-red-600/40 text-red-300 text-[13px] shrink-0"
+                role="alert"
+              >
                 <span>{error}</span>
                 <button
                   type="button"
-                  className="error-dismiss"
+                  className="text-red-300 text-base leading-none px-1.5 py-0.5 cursor-pointer hover:text-white"
                   onClick={() => setError(null)}
                   aria-label="Dismiss error"
                 >
@@ -429,11 +460,11 @@ function App(): React.JSX.Element {
               </div>
             )}
 
-            <main className="chat-messages">
+            <main className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-3.5 select-text">
               {messages.length === 0 ? (
-                <div className="empty-state">
-                  <h2>Local Offline AI Chat</h2>
-                  <p>
+                <div className="m-auto max-w-md text-center text-gray-400 flex flex-col gap-2.5">
+                  <h2 className="m-0 text-lg font-semibold text-gray-100">Local Offline AI Chat</h2>
+                  <p className="m-0 text-sm leading-relaxed">
                     {modelName
                       ? `Loaded ${modelName}. Type a message below to start chatting completely offline.`
                       : 'Click "Select a model to load" at the top to choose a model from your Library, or open "Model Search" to download one.'}
@@ -444,13 +475,24 @@ function App(): React.JSX.Element {
                   const isLastAssistant =
                     isGenerating && msg.role === 'assistant' && index === messages.length - 1
                   return (
-                    <div key={msg.id} className={`message-row ${msg.role}`}>
-                      <div className="message-bubble">
-                        <div className="message-role">
+                    <div
+                      key={msg.id}
+                      className={`flex w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <div
+                        className={`max-w-[78%] px-4 py-2.5 rounded-xl text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                          msg.role === 'user'
+                            ? 'bg-blue-600 text-white rounded-br-sm'
+                            : 'bg-[#1c2029] border border-[#2a303d] text-[#e6e8ee] rounded-bl-sm'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold uppercase tracking-wider mb-1 opacity-70">
                           {msg.role === 'user' ? 'You' : 'Assistant'}
                         </div>
                         <span>{msg.content}</span>
-                        {isLastAssistant && <span className="typing-cursor" />}
+                        {isLastAssistant && (
+                          <span className="inline-block w-1.5 h-3.5 ml-1 align-text-bottom bg-gray-400 animate-pulse" />
+                        )}
                       </div>
                     </div>
                   )
@@ -459,9 +501,9 @@ function App(): React.JSX.Element {
               <div ref={messagesEndRef} />
             </main>
 
-            <footer className="input-bar">
+            <footer className="flex items-end gap-2.5 px-4 py-3.5 bg-[#181b22] border-t border-[#262b36] shrink-0">
               <textarea
-                className="prompt-textarea"
+                className="flex-1 min-h-[42px] max-h-40 px-3 py-2.5 rounded-xl border border-[#2e3442] bg-[#111318] text-[#e6e8ee] text-sm leading-snug resize-none outline-none focus:border-blue-500 disabled:opacity-55 disabled:cursor-not-allowed"
                 rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -475,13 +517,17 @@ function App(): React.JSX.Element {
               />
 
               {isGenerating ? (
-                <button type="button" className="btn btn-danger" onClick={() => void handleStop()}>
+                <button
+                  type="button"
+                  className="px-4 py-2.5 rounded-lg bg-red-600 text-white text-[13px] font-medium cursor-pointer hover:bg-red-700 transition-colors"
+                  onClick={() => void handleStop()}
+                >
                   Stop
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="px-4 py-2.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                   onClick={() => void handleSend()}
                   disabled={!modelName || isLoadingModel || !input.trim()}
                 >

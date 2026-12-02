@@ -42,15 +42,19 @@ export function ResourceGraph({
   const gradientId = `grad-${label.toLowerCase().replace(/[^a-z0-9]/g, '')}`
 
   return (
-    <div className="resource-graph-card">
-      <div className="resource-graph-header">
-        <span className="resource-graph-label">{label}</span>
-        <span className={`resource-graph-value ${latest >= highThreshold ? 'high' : ''}`}>
+    <div className="flex flex-col gap-1.5 px-2.5 py-2 rounded-lg bg-[#111318] border border-[#262b36]">
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="text-[11px] font-semibold text-gray-400 tracking-wide">{label}</span>
+        <span
+          className={`text-[11px] font-semibold tabular-nums ${
+            latest >= highThreshold ? 'text-amber-400' : 'text-gray-200'
+          }`}
+        >
           {valueText}
         </span>
       </div>
       <svg
-        className="resource-graph-svg"
+        className="w-full h-9 block"
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         aria-label={`${label} usage over time`}
@@ -61,7 +65,15 @@ export function ResourceGraph({
             <stop offset="100%" stopColor={strokeColor} stopOpacity="0.02" />
           </linearGradient>
         </defs>
-        <line x1="0" y1={height / 2} x2={width} y2={height / 2} className="resource-grid-line" />
+        <line
+          x1="0"
+          y1={height / 2}
+          x2={width}
+          y2={height / 2}
+          stroke="#222631"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+        />
         {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
         {linePath && (
           <path d={linePath} fill="none" stroke={strokeColor} strokeWidth="1.75" strokeLinejoin="round" />

@@ -61,6 +61,7 @@ export function ModelSearchView({
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null)
   const [isDownloading, setIsDownloading] = useState(false)
   const [isQuantMenuOpen, setIsQuantMenuOpen] = useState(false)
+  const [modelToDelete, setModelToDelete] = useState<DownloadedModelInfo | null>(null)
   const [leftPaneWidth, setLeftPaneWidth] = useState(350)
   const [error, setError] = useState<string | null>(null)
   const hasMountedRef = useRef(false)
@@ -113,7 +114,6 @@ export function ModelSearchView({
     }
   }
 
-  // Load downloaded models once on mount
   useEffect(() => {
     let active = true
     void (async () => {
@@ -129,7 +129,6 @@ export function ModelSearchView({
     }
   }, [])
 
-  // Debounced search-as-you-type + re-search when sort changes
   useEffect(() => {
     let active = true
     const delay = hasMountedRef.current ? 350 : 0
@@ -236,7 +235,6 @@ export function ModelSearchView({
   }
 
   const visibleFiles = modelDetails?.files ?? []
-
   const selectedFile =
     visibleFiles.find((f) => f.filename === selectedFilename) ?? visibleFiles[0]
 
@@ -290,12 +288,14 @@ export function ModelSearchView({
 
   if (mode === 'library') {
     return (
-      <div className="lms-view-container">
-        <header className="top-bar">
-          <span className="model-name">Library — Downloaded Models ({downloadedModels.length})</span>
+      <div className="flex flex-col h-full w-full bg-[#181b22]">
+        <header className="flex items-center justify-between gap-3 px-4 py-3 bg-[#181b22] border-b border-[#262b36] shrink-0">
+          <span className="text-sm font-semibold text-gray-100 truncate">
+            Library — Downloaded Models ({downloadedModels.length})
+          </span>
           <button
             type="button"
-            className="btn btn-primary"
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
             onClick={() => void onSelectLocalFile()}
             disabled={isBusyLoadingModel}
           >
@@ -304,11 +304,14 @@ export function ModelSearchView({
         </header>
 
         {error && (
-          <div className="error-banner" role="alert">
+          <div
+            className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-600/15 border-b border-red-600/40 text-red-300 text-[13px] shrink-0"
+            role="alert"
+          >
             <span>{error}</span>
             <button
               type="button"
-              className="error-dismiss"
+              className="text-red-300 text-base leading-none px-1.5 py-0.5 cursor-pointer hover:text-white"
               onClick={() => setError(null)}
               aria-label="Dismiss error"
             >
@@ -317,31 +320,40 @@ export function ModelSearchView({
           </div>
         )}
 
-        <div className="lms-downloaded-tab">
+        <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-2">
           {downloadedModels.length === 0 ? (
-            <div className="hf-empty">
+            <div className="p-4 text-center text-[13px] text-gray-500">
               No models downloaded yet. Switch to Model Search in the sidebar to download a .gguf
               model, or click &quot;Select Local .gguf File&quot;.
             </div>
           ) : (
             downloadedModels.map((model) => (
-              <div key={model.path} className="hf-file-row">
-                <div className="hf-file-row-left">
+              <div
+                key={model.path}
+                className="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg bg-[#111318] border border-[#262b36]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
                   <ModelIcon modelId={model.name} size={34} />
-                  <div className="hf-file-info">
-                    <span className="hf-file-name">{model.name}</span>
-                    <div className="hf-file-meta">
+                  <div className="flex flex-col min-w-0 gap-0.5">
+                    <span className="text-[13px] font-medium text-gray-100 truncate">
+                      {model.name}
+                    </span>
+                    <div className="flex items-center gap-1.5">
                       {model.quantization && (
-                        <span className="hf-quant-badge">{model.quantization}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
+                          {model.quantization}
+                        </span>
                       )}
-                      <span className="hf-file-size">{formatBytes(model.sizeBytes)}</span>
+                      <span className="text-[11px] text-gray-400">
+                        {formatBytes(model.sizeBytes)}
+                      </span>
                     </div>
                   </div>
                 </div>
-                <div className="hf-row-actions">
+                <div className="flex gap-1.5 shrink-0">
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                     disabled={isBusyLoadingModel}
                     onClick={() => void onLoadModel(model.path)}
                   >
@@ -349,8 +361,8 @@ export function ModelSearchView({
                   </button>
                   <button
                     type="button"
-                    className="btn"
-                    onClick={() => void handleDeleteDownloaded(model.path)}
+                    className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+                    onClick={() => setModelToDelete(model)}
                   >
                     Delete
                   </button>
@@ -359,18 +371,71 @@ export function ModelSearchView({
             ))
           )}
         </div>
+
+        {modelToDelete && (
+          <div
+            className="fixed inset-0 bg-black/70 flex items-center justify-center p-5 z-50"
+            onClick={() => setModelToDelete(null)}
+          >
+            <div
+              className="w-full max-w-[440px] p-5 rounded-xl bg-[#1c1f27] border border-[#343844] shadow-2xl flex flex-col gap-3"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+            >
+              <h3 className="m-0 text-base font-semibold text-gray-100">Delete Model</h3>
+              <p className="m-0 text-[13.5px] text-slate-300">
+                Are you sure you want to delete this model?
+              </p>
+              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-[#111318] border border-[#2a303d]">
+                <ModelIcon modelId={modelToDelete.name} size={28} />
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-[13px] font-semibold text-gray-100 break-all">
+                    {modelToDelete.name}
+                  </span>
+                  <span className="text-[11px] text-gray-400">
+                    {modelToDelete.quantization ? `${modelToDelete.quantization} · ` : ''}
+                    {formatBytes(modelToDelete.sizeBytes)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 mt-1">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+                  onClick={() => setModelToDelete(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-[13px] font-medium cursor-pointer hover:bg-red-700 transition-colors"
+                  onClick={() => {
+                    const targetPath = modelToDelete.path
+                    setModelToDelete(null)
+                    void handleDeleteDownloaded(targetPath)
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
 
   return (
-    <div className="lms-view-container">
+    <div className="flex flex-col h-full w-full bg-[#181b22]">
       {error && (
-        <div className="error-banner" role="alert">
+        <div
+          className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-600/15 border-b border-red-600/40 text-red-300 text-[13px] shrink-0"
+          role="alert"
+        >
           <span>{error}</span>
           <button
             type="button"
-            className="error-dismiss"
+            className="text-red-300 text-base leading-none px-1.5 py-0.5 cursor-pointer hover:text-white"
             onClick={() => setError(null)}
             aria-label="Dismiss error"
           >
@@ -379,13 +444,16 @@ export function ModelSearchView({
         </div>
       )}
 
-      <div className="lms-body lms-resizable-body" ref={splitContainerRef}>
+      <div className="flex flex-1 min-h-0 overflow-hidden" ref={splitContainerRef}>
         {/* Left pane: Search + Model List */}
-        <div className="lms-left" style={{ width: leftPaneWidth }}>
-          <form className="lms-search-wrap" onSubmit={handleSearchSubmit}>
-            <div className="lms-search-input-box">
+        <div
+          className="flex flex-col shrink-0 bg-[#16181d] min-h-0"
+          style={{ width: leftPaneWidth }}
+        >
+          <form className="p-3 border-b border-[#262b36]" onSubmit={handleSearchSubmit}>
+            <div className="relative flex items-center w-full">
               <svg
-                className="lms-search-icon"
+                className="absolute left-2.5 text-gray-500 pointer-events-none"
                 viewBox="0 0 24 24"
                 width="15"
                 height="15"
@@ -398,39 +466,48 @@ export function ModelSearchView({
               </svg>
               <input
                 type="text"
-                className="lms-search-input"
+                className="w-full py-2 pr-7 pl-8 rounded-lg border border-[#2e323b] bg-[#1f2229] text-[#e6e8ee] text-[13px] outline-none focus:border-blue-500 placeholder:text-gray-500 transition-colors"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search models by name or author..."
               />
-              {isSearching && <span className="lms-search-spinner" title="Searching..." />}
+              {isSearching && (
+                <span
+                  className="absolute right-2.5 w-3 h-3 border-2 border-[#383c47] border-t-blue-400 rounded-full animate-spin"
+                  title="Searching..."
+                />
+              )}
             </div>
           </form>
 
-          <div className="lms-model-list">
+          <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5">
             {models.map((m) => (
               <button
                 key={m.id}
                 type="button"
-                className={`lms-model-card ${selectedModelId === m.id ? 'selected' : ''}`}
+                className={`w-full text-left px-3 py-2.5 rounded-lg border cursor-pointer flex flex-col gap-1 transition-colors ${
+                  selectedModelId === m.id
+                    ? 'bg-[#3b49df] border-[#5b69f5] text-white'
+                    : 'bg-[#181b22] border-transparent text-[#e6e8ee] hover:border-[#3d4557]'
+                }`}
                 onClick={() => void selectModel(m.id)}
               >
-                <div className="lms-card-row">
+                <div className="flex items-center gap-2.5 w-full">
                   <ModelIcon modelId={m.id} size={34} />
-                  <div className="lms-card-content">
-                    <div className="lms-card-top">
-                      <span className="lms-card-title">{m.displayName}</span>
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <div className="flex justify-between items-baseline gap-2">
+                      <span className="text-[13px] font-semibold truncate">{m.displayName}</span>
                       {m.tags.length > 0 && (
-                        <div className="lms-card-caps">
+                        <div className="flex items-center gap-1 shrink-0">
                           {m.tags.slice(0, 3).map((tag) => (
                             <CapabilityBadge key={tag} capability={tag} compact />
                           ))}
                         </div>
                       )}
                     </div>
-                    <div className="lms-card-sub">
-                      <span>{m.author}</span>
-                      <span className="lms-card-metrics">
+                    <div className="flex justify-between text-[11px] opacity-80">
+                      <span className="truncate">{m.author}</span>
+                      <span className="text-slate-300 tabular-nums shrink-0">
                         ↓ {m.downloads.toLocaleString()} · ★ {m.likes.toLocaleString()}
                         {m.lastModified ? ` · ${formatRelativeDate(m.lastModified)}` : ''}
                       </span>
@@ -440,14 +517,16 @@ export function ModelSearchView({
               </button>
             ))}
             {!isSearching && models.length === 0 && (
-              <div className="hf-empty">No matching GGUF models found.</div>
+              <div className="p-4 text-center text-[13px] text-gray-500">
+                No matching GGUF models found.
+              </div>
             )}
           </div>
         </div>
 
         {/* Draggable Split Resizer */}
         <div
-          className="lms-resizer"
+          className="w-[5px] shrink-0 bg-[#242730] cursor-col-resize hover:bg-blue-500 active:bg-blue-500 transition-colors"
           onMouseDown={startResizing}
           role="separator"
           aria-orientation="vertical"
@@ -455,125 +534,141 @@ export function ModelSearchView({
         />
 
         {/* Right pane: Model Details */}
-        <div className="lms-right">
+        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden bg-[#1b1d23]">
           {isLoadingDetails ? (
-            <div className="hf-empty">Loading model details...</div>
+            <div className="p-4 text-center text-[13px] text-gray-500">
+              Loading model details...
+            </div>
           ) : !modelDetails ? (
-            <div className="hf-empty">
+            <div className="p-4 text-center text-[13px] text-gray-500">
               Select a model on the left to view details and download options.
             </div>
           ) : (
-            <div className="lms-detail-scroll">
-              <div className="lms-detail-title-row">
+            <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
+              <div className="flex items-center gap-3">
                 <ModelIcon modelId={modelDetails.id} size={44} />
-                <div className="lms-detail-header">
-                  <h2>{modelDetails.displayName}</h2>
-                  <span className="lms-detail-id">{modelDetails.id}</span>
+                <div>
+                  <h2 className="m-0 text-xl font-bold text-gray-100">{modelDetails.displayName}</h2>
+                  <span className="text-xs text-gray-400">{modelDetails.id}</span>
                 </div>
               </div>
 
-              <div className="lms-detail-stats">
-                <span className="lms-stat-chip">
+              <div className="flex flex-wrap gap-2.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#242730] border border-[#343844] text-slate-300 text-[12.5px]">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                     <polyline points="7 10 12 15 17 10" />
                     <line x1="12" y1="15" x2="12" y2="3" />
                   </svg>
-                  <strong>{modelDetails.downloads.toLocaleString()}</strong>
+                  <strong className="text-white font-semibold">
+                    {modelDetails.downloads.toLocaleString()}
+                  </strong>
                   <span>downloads</span>
                 </span>
-                <span className="lms-stat-chip">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#242730] border border-[#343844] text-slate-300 text-[12.5px]">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                   </svg>
-                  <strong>{modelDetails.likes.toLocaleString()}</strong>
+                  <strong className="text-white font-semibold">
+                    {modelDetails.likes.toLocaleString()}
+                  </strong>
                   <span>likes</span>
                 </span>
                 {modelDetails.lastModified && (
-                  <span className="lms-stat-chip">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#242730] border border-[#343844] text-slate-300 text-[12.5px]">
                     <span>Last updated:</span>
-                    <strong>{formatRelativeDate(modelDetails.lastModified)}</strong>
+                    <strong className="text-white font-semibold">
+                      {formatRelativeDate(modelDetails.lastModified)}
+                    </strong>
                   </span>
                 )}
               </div>
 
-              <div className="lms-specs-row">
+              <div className="flex flex-wrap gap-4 px-3.5 py-2.5 rounded-lg bg-[#111318] border border-[#262b36]">
                 {modelDetails.params && (
-                  <div className="lms-spec">
-                    <span className="lms-spec-label">PARAMS</span>
-                    <span className="lms-spec-val">{modelDetails.params}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-gray-500">PARAMS</span>
+                    <span className="text-xs font-semibold text-gray-200">{modelDetails.params}</span>
                   </div>
                 )}
                 {modelDetails.architecture && (
-                  <div className="lms-spec">
-                    <span className="lms-spec-label">ARCH</span>
-                    <span className="lms-spec-val">{modelDetails.architecture}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-gray-500">ARCH</span>
+                    <span className="text-xs font-semibold text-gray-200">
+                      {modelDetails.architecture}
+                    </span>
                   </div>
                 )}
                 {modelDetails.contextLength && (
-                  <div className="lms-spec">
-                    <span className="lms-spec-label">CONTEXT</span>
-                    <span className="lms-spec-val">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-gray-500">CONTEXT</span>
+                    <span className="text-xs font-semibold text-gray-200">
                       {modelDetails.contextLength.toLocaleString()}
                     </span>
                   </div>
                 )}
-                <div className="lms-spec">
-                  <span className="lms-spec-label">FORMAT</span>
-                  <span className="hf-quant-badge">GGUF</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-gray-500">FORMAT</span>
+                  <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
+                    GGUF
+                  </span>
                 </div>
               </div>
 
               {modelDetails.tags.length > 0 && (
-                <div className="lms-tags-row">
-                  <span className="lms-spec-label">CAPABILITIES</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-gray-500">CAPABILITIES</span>
                   {modelDetails.tags.map((tag) => (
                     <CapabilityBadge key={tag} capability={tag} />
                   ))}
                 </div>
               )}
 
-              <div className="lms-download-card">
-                <div className="lms-download-title">Download Options</div>
+              <div className="p-3.5 rounded-xl bg-[#111318] border border-[#2e3442] flex flex-col gap-2.5">
+                <div className="text-[13px] font-semibold text-gray-200">Download Options</div>
 
                 {visibleFiles.length === 0 ? (
-                  <div className="hf-empty">
-                    {modelDetails.files.length === 0
-                      ? 'No .gguf files found in this model.'
-                      : 'No quantizations fit within device RAM. Uncheck "Fits on this device" to see all files.'}
+                  <div className="p-4 text-center text-[13px] text-gray-500">
+                    No .gguf files found in this model.
                   </div>
                 ) : (
                   <>
-                    <div className="lms-dropdown" ref={quantMenuRef}>
+                    <div className="relative w-full" ref={quantMenuRef}>
                       <button
                         type="button"
-                        className="lms-dropdown-trigger"
+                        className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg border border-[#2e323b] bg-gradient-to-b from-[#252830] to-[#1d1f26] text-[#e6e8ee] text-[13px] cursor-pointer hover:border-[#464c5a] disabled:opacity-55 disabled:cursor-not-allowed transition-colors"
                         disabled={isDownloading}
                         onClick={() => setIsQuantMenuOpen((prev) => !prev)}
                       >
-                        <div className="lms-dropdown-left">
-                          <span className="lms-format-badge">GGUF</span>
-                          <span className="lms-dropdown-name" title={selectedFile?.filename}>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[#3b49df] text-white text-[10px] font-bold tracking-wide shrink-0">
+                            GGUF
+                          </span>
+                          <span className="truncate text-gray-100 font-medium" title={selectedFile?.filename}>
                             {selectedFile?.filename}
                           </span>
                           {selectedFile?.quantization && (
-                            <span className="lms-quant-pill">{selectedFile.quantization}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-slate-300 text-[11px] font-mono shrink-0">
+                              {selectedFile.quantization}
+                            </span>
                           )}
                         </div>
-                        <div className="lms-dropdown-right">
-                          <span className="lms-dropdown-size">
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs text-gray-400 tabular-nums">
                             {selectedFile && selectedFile.sizeBytes > 0
                               ? formatBytes(selectedFile.sizeBytes)
                               : 'Unknown'}
                           </span>
-                          <span className="lms-dropdown-chevron">▾</span>
+                          <span className="text-xs text-gray-400">▾</span>
                         </div>
                       </button>
 
                       {isQuantMenuOpen && (
-                        <div className="lms-dropdown-menu">
-                          <div className="lms-dropdown-header">Choose a download option</div>
-                          <div className="lms-dropdown-options">
+                        <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-40 rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl overflow-hidden">
+                          <div className="px-3 py-2 text-xs font-semibold text-gray-200 border-b border-[#2b2f39] bg-[#242730]">
+                            Choose a download option
+                          </div>
+                          <div className="max-h-60 overflow-y-auto p-1 flex flex-col gap-0.5">
                             {visibleFiles.map((file) => {
                               const isSelected = file.filename === selectedFile?.filename
                               const fileFits =
@@ -584,31 +679,41 @@ export function ModelSearchView({
                                 <button
                                   key={file.filename}
                                   type="button"
-                                  className={`lms-dropdown-option ${isSelected ? 'selected' : ''}`}
+                                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[12.5px] cursor-pointer transition-colors ${
+                                    isSelected
+                                      ? 'bg-[#2e3446] text-white'
+                                      : 'text-gray-200 hover:bg-[#2a2e38]'
+                                  }`}
                                   onClick={() => {
                                     setSelectedFilename(file.filename)
                                     setIsQuantMenuOpen(false)
                                   }}
                                 >
-                                  <div className="lms-dropdown-left">
-                                    <span className="lms-option-check">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="w-3.5 text-xs text-gray-400 shrink-0">
                                       {isSelected ? '✓' : ''}
                                     </span>
-                                    <span className="lms-format-badge">GGUF</span>
-                                    <span className="lms-dropdown-name" title={file.filename}>
+                                    <span className="px-1.5 py-0.5 rounded bg-[#3b49df] text-white text-[10px] font-bold tracking-wide shrink-0">
+                                      GGUF
+                                    </span>
+                                    <span className="truncate font-medium" title={file.filename}>
                                       {file.filename}
                                     </span>
                                     {file.quantization && (
-                                      <span className="lms-quant-pill">{file.quantization}</span>
+                                      <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-slate-300 text-[11px] font-mono shrink-0">
+                                        {file.quantization}
+                                      </span>
                                     )}
                                     {fileFits !== null && (
                                       <span
-                                        className={`lms-fit-dot ${fileFits ? 'fit' : 'warn'}`}
+                                        className={`w-2 h-2 rounded-full shrink-0 ${
+                                          fileFits ? 'bg-green-500' : 'bg-amber-500'
+                                        }`}
                                         title={fileFits ? 'Fits in RAM' : 'May exceed RAM'}
                                       />
                                     )}
                                   </div>
-                                  <span className="lms-dropdown-size">
+                                  <span className="text-xs text-gray-400 tabular-nums shrink-0">
                                     {file.sizeBytes > 0 ? formatBytes(file.sizeBytes) : 'Unknown'}
                                   </span>
                                 </button>
@@ -620,9 +725,9 @@ export function ModelSearchView({
                     </div>
 
                     {downloadProgress ? (
-                      <div className="lms-progress-area">
-                        <div className="hf-progress-header">
-                          <span className="hf-progress-name">
+                      <div className="flex flex-col gap-2">
+                        <div className="flex justify-between gap-3 text-xs text-gray-300">
+                          <span className="font-semibold truncate">
                             Downloading {downloadProgress.filename}
                           </span>
                           <span>
@@ -635,16 +740,16 @@ export function ModelSearchView({
                               : ''}
                           </span>
                         </div>
-                        <div className="hf-progress-track">
+                        <div className="w-full h-2 rounded-full bg-[#262b36] overflow-hidden">
                           <div
-                            className="hf-progress-fill"
+                            className="h-full bg-blue-500 transition-all duration-150"
                             style={{ width: `${downloadProgress.percent}%` }}
                           />
                         </div>
-                        <div className="hf-progress-actions">
+                        <div className="flex justify-end">
                           <button
                             type="button"
-                            className="btn btn-danger"
+                            className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-[13px] font-medium cursor-pointer hover:bg-red-700 transition-colors"
                             onClick={() => void handleCancelDownload()}
                           >
                             Cancel Download
@@ -652,13 +757,21 @@ export function ModelSearchView({
                         </div>
                       </div>
                     ) : (
-                      <div className="lms-download-footer">
-                        <div className="lms-fit-info">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
                           {selectedFile?.quantization && (
-                            <span className="hf-quant-badge">{selectedFile.quantization}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
+                              {selectedFile.quantization}
+                            </span>
                           )}
                           {fitsInRam !== null && (
-                            <span className={`lms-fit-badge ${fitsInRam ? 'fit' : 'warn'}`}>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                fitsInRam
+                                  ? 'bg-green-500/15 text-green-400'
+                                  : 'bg-amber-500/15 text-amber-400'
+                              }`}
+                            >
                               {fitsInRam ? 'Fits in RAM' : 'May exceed RAM'}
                             </span>
                           )}
@@ -667,7 +780,7 @@ export function ModelSearchView({
                         {existingDownloaded ? (
                           <button
                             type="button"
-                            className="btn btn-primary"
+                            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                             disabled={isBusyLoadingModel}
                             onClick={() => void onLoadModel(existingDownloaded.path)}
                           >
@@ -676,7 +789,7 @@ export function ModelSearchView({
                         ) : (
                           <button
                             type="button"
-                            className="btn btn-primary"
+                            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                             disabled={!selectedFile || isDownloading}
                             onClick={() => void handleDownload()}
                           >
@@ -692,10 +805,10 @@ export function ModelSearchView({
                 )}
               </div>
 
-              <div className="lms-readme-section">
-                <div className="lms-readme-title">README</div>
+              <div className="flex flex-col gap-2">
+                <div className="text-xs font-semibold tracking-wider text-gray-400">README</div>
                 {modelDetails.readme ? (
-                  <div className="lms-readme-markdown">
+                  <div className="readme-markdown px-4 py-4 rounded-lg bg-[#111318] border border-[#262b36] text-gray-300 text-[13.5px] leading-relaxed select-text break-words">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw, rehypeSanitize]}
@@ -711,7 +824,9 @@ export function ModelSearchView({
                     </ReactMarkdown>
                   </div>
                 ) : (
-                  <div className="lms-readme-markdown">No README available for this model.</div>
+                  <div className="px-4 py-4 rounded-lg bg-[#111318] border border-[#262b36] text-gray-400 text-[13.5px]">
+                    No README available for this model.
+                  </div>
                 )}
               </div>
             </div>
