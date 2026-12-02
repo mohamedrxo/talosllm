@@ -88,6 +88,29 @@ body,
   flex-shrink: 0;
 }
 
+.system-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stat-pill {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background-color: #111318;
+  border: 1px solid #2a303d;
+  color: #9ca3af;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-pill.stat-high {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

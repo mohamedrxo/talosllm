@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
+type SystemStats = Awaited<ReturnType<typeof window.api.getSystemStats>>
+
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
+}
+
+function formatGB(bytes: number): string {
+  return (bytes / 1024 ** 3).toFixed(1)
 }
 
 function App(): React.JSX.Element {
@@ -16,6 +22,7 @@ function App(): React.JSX.Element {
   const [systemPrompt, setSystemPrompt] = useState('You are a helpful, concise AI assistant.')
   const [showSettings, setShowSettings] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [systemStats, setSystemStats] = useState<SystemStats | null>(null)
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -50,6 +57,31 @@ function App(): React.JSX.Element {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: isGenerating ? 'auto' : 'smooth' })
   }, [messages, isGenerating])
+
+  useEffect(() => {
+    let active = true
+
+    const pollStats = async (): Promise<void> => {
+      try {
+        const stats = await window.api.getSystemStats()
+        if (active) {
+          setSystemStats(stats)
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    }
+
+    void pollStats()
+    const intervalId = window.setInterval(() => {
+      void pollStats()
+    }, 1500)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+    }
+  }, [])
 
   const handleSelectModel = async (): Promise<void> => {
     if (isLoadingModel || isGenerating) return
@@ -143,6 +175,18 @@ function App(): React.JSX.Element {
             {isLoadingModel ? 'Loading model...' : modelName ? modelName : 'No .gguf model loaded'}
           </span>
         </div>
+
+        {systemStats && (
+          <div className="system-stats" title="System CPU and RAM usage">
+            <span className={`stat-pill ${systemStats.cpuPercent >= 85 ? 'stat-high' : ''}`}>
+              CPU {systemStats.cpuPercent}%
+            </span>
+            <span className={`stat-pill ${systemStats.ramPercent >= 85 ? 'stat-high' : ''}`}>
+              RAM {formatGB(systemStats.ramUsedBytes)}/{formatGB(systemStats.ramTotalBytes)} GB (
+              {systemStats.ramPercent}%)
+            </span>
+          </div>
+        )}
 
         <div className="top-actions">
           <button

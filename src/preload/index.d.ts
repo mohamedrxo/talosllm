@@ -15,6 +15,13 @@ export interface DonePayload {
   error?: string
 }
 
+export interface SystemStats {
+  cpuPercent: number
+  ramUsedBytes: number
+  ramTotalBytes: number
+  ramPercent: number
+}
+
 export interface LocalLLMAPI {
   selectModel: () => Promise<string | null>
   loadModel: (path: string, systemPrompt?: string) => Promise<LoadModelResult>
@@ -23,6 +30,7 @@ export interface LocalLLMAPI {
   resetChat: (systemPrompt?: string) => Promise<void>
   onToken: (callback: (token: string) => void) => () => void
   onDone: (callback: (payload: DonePayload) => void) => () => void
+  getSystemStats: () => Promise<SystemStats>
 }
 
 declare global {
