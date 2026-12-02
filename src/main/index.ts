@@ -4,12 +4,18 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { llmService, type SendMessageOptions } from './llm'
 import { getSystemStats } from './systemStats'
+import { huggingFaceService, type HFSortOption } from './huggingface'
+
+let mainWindow: BrowserWindow | null = null
+let modelSearchWindow: BrowserWindow | null = null
 
 function createWindow(): void {
   // Create the browser window.
-  const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+  mainWindow = new BrowserWindow({
+    width: 1160,
+    height: 760,
+    minWidth: 880,
+    minHeight: 580,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -20,7 +26,14 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+    mainWindow?.show()
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+    if (modelSearchWindow && !modelSearchWindow.isDestroyed()) {
+      modelSearchWindow.close()
+    }
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -34,6 +47,54 @@ function createWindow(): void {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+}
+
+function openModelSearchWindow(): void {
+  if (modelSearchWindow && !modelSearchWindow.isDestroyed()) {
+    if (modelSearchWindow.isMinimized()) {
+      modelSearchWindow.restore()
+    }
+    modelSearchWindow.focus()
+    return
+  }
+
+  modelSearchWindow = new BrowserWindow({
+    width: 1080,
+    height: 740,
+    minWidth: 820,
+    minHeight: 560,
+    title: 'Model Search',
+    show: false,
+    autoHideMenuBar: true,
+    ...(process.platform === 'linux' ? { icon } : {}),
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false
+    }
+  })
+
+  modelSearchWindow.on('ready-to-show', () => {
+    modelSearchWindow?.show()
+  })
+
+  modelSearchWindow.on('closed', () => {
+    modelSearchWindow = null
+  })
+
+  modelSearchWindow.webContents.setWindowOpenHandler((details) => {
+    shell.openExternal(details.url)
+    return { action: 'deny' }
+  })
+
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    const url = new URL(process.env['ELECTRON_RENDERER_URL'])
+    url.searchParams.set('window', 'model-search')
+    modelSearchWindow.loadURL(url.toString())
+  } else {
+    modelSearchWindow.loadFile(join(__dirname, '../renderer/index.html'), {
+      query: { window: 'model-search' }
+    })
   }
 }
 
@@ -71,7 +132,13 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('llm:load-model', async (_event, modelPath: string, systemPrompt?: string) => {
-    return await llmService.loadModel(modelPath, systemPrompt)
+    const result = await llmService.loadModel(modelPath, systemPrompt)
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        win.webContents.send('llm:model-loaded', result)
+      }
+    }
+    return result
   })
 
   ipcMain.handle(
@@ -110,6 +177,39 @@ app.whenReady().then(() => {
     return getSystemStats()
   })
 
+  ipcMain.handle('window:open-model-search', () => {
+    openModelSearchWindow()
+  })
+
+  // Hugging Face model discovery & download handlers
+  ipcMain.handle('hf:search-models', async (_event, query: string, sort?: HFSortOption) => {
+    return await huggingFaceService.searchModels(query, sort)
+  })
+
+  ipcMain.handle('hf:get-model-details', async (_event, repoId: string) => {
+    return await huggingFaceService.getModelDetails(repoId)
+  })
+
+  ipcMain.handle('hf:list-downloaded', () => {
+    return huggingFaceService.listDownloadedModels()
+  })
+
+  ipcMain.handle('hf:delete-model', (_event, modelPath: string) => {
+    huggingFaceService.deleteDownloadedModel(modelPath)
+  })
+
+  ipcMain.handle('hf:download-model', async (event, url: string, filename: string) => {
+    return await huggingFaceService.downloadModel(url, filename, (progress) => {
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('hf:download-progress', progress)
+      }
+    })
+  })
+
+  ipcMain.handle('hf:cancel-download', () => {
+    huggingFaceService.cancelDownload()
+  })
+
   createWindow()
 
   app.on('activate', function () {
@@ -129,6 +229,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  huggingFaceService.cancelDownload()
   void llmService.dispose()
 })
 
