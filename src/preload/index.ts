@@ -59,9 +59,14 @@ export interface HFModelDetails {
 
 export interface DownloadedModelInfo {
   name: string
+  displayName: string
   path: string
   sizeBytes: number
   quantization: string | null
+  arch: string
+  params: string | null
+  publisher: string
+  modifiedAt: string
 }
 
 export interface DownloadProgress {
@@ -78,6 +83,10 @@ export interface LocalLLMAPI {
   sendMessage: (prompt: string, options?: SendMessageOptions) => Promise<{ aborted: boolean }>
   stopGeneration: () => Promise<void>
   resetChat: (systemPrompt?: string) => Promise<void>
+  syncChatHistory: (
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+    systemPrompt?: string
+  ) => Promise<void>
   onToken: (callback: (token: string) => void) => () => void
   onDone: (callback: (payload: DonePayload) => void) => () => void
   onModelLoaded: (callback: (result: LoadModelResult) => void) => () => void
@@ -101,6 +110,10 @@ const api: LocalLLMAPI = {
     ipcRenderer.invoke('llm:send-message', prompt, options),
   stopGeneration: () => ipcRenderer.invoke('llm:stop-generation'),
   resetChat: (systemPrompt?: string) => ipcRenderer.invoke('llm:reset-chat', systemPrompt),
+  syncChatHistory: (
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+    systemPrompt?: string
+  ) => ipcRenderer.invoke('llm:sync-history', messages, systemPrompt),
   onToken: (callback: (token: string) => void) => {
     const listener = (_event: IpcRendererEvent, token: string): void => {
       callback(token)

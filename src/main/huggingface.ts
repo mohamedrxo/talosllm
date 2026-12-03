@@ -48,9 +48,14 @@ export interface HFModelDetails {
 
 export interface DownloadedModelInfo {
   name: string
+  displayName: string
   path: string
   sizeBytes: number
   quantization: string | null
+  arch: string
+  params: string | null
+  publisher: string
+  modifiedAt: string
 }
 
 export interface DownloadProgress {
@@ -196,6 +201,54 @@ async function safeFetch(url: string, init?: RequestInit): Promise<Response> {
   }
 }
 
+function inferArchFromName(filename: string): string {
+  const lower = filename.toLowerCase()
+  if (lower.includes('qwen3')) return 'qwen3'
+  if (lower.includes('qwen')) return 'qwen2'
+  if (lower.includes('llama')) return 'llama'
+  if (lower.includes('gemma')) return 'gemma'
+  if (lower.includes('phi')) return 'phi3'
+  if (lower.includes('mistral') || lower.includes('mixtral')) return 'mistral'
+  if (lower.includes('deepseek')) return 'deepseek2'
+  if (lower.includes('gpt2')) return 'gpt2'
+  if (lower.includes('gpt')) return 'gpt'
+  return 'gguf'
+}
+
+function inferPublisherFromName(filename: string): string {
+  const lower = filename.toLowerCase()
+  if (lower.includes('llama') || lower.includes('meta')) return 'Meta'
+  if (lower.includes('qwen')) return 'Qwen'
+  if (lower.includes('gemma') || lower.includes('google')) return 'Google'
+  if (lower.includes('phi') || lower.includes('microsoft')) return 'Microsoft'
+  if (lower.includes('mistral') || lower.includes('mixtral')) return 'Mistral'
+  if (lower.includes('deepseek')) return 'DeepSeek'
+  if (lower.includes('unsloth')) return 'Unsloth'
+  return 'Local'
+}
+
+function formatModelFileDisplayName(filename: string): string {
+  return filename
+    .replace(/\.gguf$/i, '')
+    .replace(/[-_.](?:IQ[1-4]_(?:XXS|XS|S|M|NL)|Q[2-8]_[01K](?:_[SML])?|BF16|FP16|F16|FP32|F32)$/i, '')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+}
+
+function buildDownloadedModelInfo(filename: string, fullPath: string, sizeBytes: number, mtime: Date): DownloadedModelInfo {
+  return {
+    name: filename,
+    displayName: formatModelFileDisplayName(filename) || filename,
+    path: fullPath,
+    sizeBytes,
+    quantization: parseQuantization(filename),
+    arch: inferArchFromName(filename),
+    params: formatParamsCount(undefined, filename),
+    publisher: inferPublisherFromName(filename),
+    modifiedAt: mtime.toISOString()
+  }
+}
+
 class HuggingFaceService {
   private abortController: AbortController | null = null
   private downloading = false
@@ -217,12 +270,7 @@ class HuggingFaceService {
       if (entry.isFile() && entry.name.toLowerCase().endsWith('.gguf')) {
         const fullPath = join(dir, entry.name)
         const stats = statSync(fullPath)
-        models.push({
-          name: entry.name,
-          path: fullPath,
-          sizeBytes: stats.size,
-          quantization: parseQuantization(entry.name)
-        })
+        models.push(buildDownloadedModelInfo(entry.name, fullPath, stats.size, stats.mtime))
       }
     }
 
@@ -417,14 +465,9 @@ class HuggingFaceService {
       })
 
       renameSync(partPath, finalPath)
-      const finalSize = statSync(finalPath).size
+      const finalStats = statSync(finalPath)
 
-      return {
-        name: safeName,
-        path: finalPath,
-        sizeBytes: finalSize,
-        quantization: parseQuantization(safeName)
-      }
+      return buildDownloadedModelInfo(safeName, finalPath, finalStats.size, finalStats.mtime)
     } finally {
       this.downloading = false
       this.abortController = null

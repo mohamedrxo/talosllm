@@ -62,12 +62,15 @@ export function ModelSearchView({
   const [isDownloading, setIsDownloading] = useState(false)
   const [isQuantMenuOpen, setIsQuantMenuOpen] = useState(false)
   const [modelToDelete, setModelToDelete] = useState<DownloadedModelInfo | null>(null)
+  const [libraryFilter, setLibraryFilter] = useState('')
+  const [selectedLibraryPath, setSelectedLibraryPath] = useState<string | null>(null)
   const [leftPaneWidth, setLeftPaneWidth] = useState(350)
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [error, setError] = useState<string | null>(null)
   const hasMountedRef = useRef(false)
   const quantMenuRef = useRef<HTMLDivElement | null>(null)
   const splitContainerRef = useRef<HTMLDivElement | null>(null)
+  const libraryFilterRef = useRef<HTMLInputElement | null>(null)
 
   const handleRequestError = (err: unknown, fallback: string): void => {
     const raw = err instanceof Error ? err.message : fallback
@@ -248,6 +251,18 @@ export function ModelSearchView({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [isQuantMenuOpen])
 
+  useEffect(() => {
+    if (mode !== 'library') return
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        libraryFilterRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mode])
+
   const startResizing = (e: React.MouseEvent): void => {
     e.preventDefault()
     const startX = e.clientX
@@ -335,21 +350,57 @@ export function ModelSearchView({
       ? selectedFile.sizeBytes * 1.15 <= ramTotalBytes
       : null
 
+  const filteredLibraryModels = downloadedModels.filter((m) => {
+    const q = libraryFilter.trim().toLowerCase()
+    if (!q) return true
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.displayName.toLowerCase().includes(q) ||
+      m.arch.toLowerCase().includes(q) ||
+      m.publisher.toLowerCase().includes(q) ||
+      (m.quantization?.toLowerCase().includes(q) ?? false)
+    )
+  })
+
   if (mode === 'library') {
     return (
       <div className="flex flex-col h-full w-full bg-[#181b22]">
         <header className="flex items-center justify-between gap-3 px-4 py-3 bg-[#181b22] border-b border-[#262b36] shrink-0">
-          <span className="text-sm font-semibold text-gray-100 truncate">
-            Library — Downloaded Models ({downloadedModels.length})
-          </span>
-          <button
-            type="button"
-            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-            onClick={() => void onSelectLocalFile()}
-            disabled={isBusyLoadingModel}
-          >
-            Select Local .gguf File
-          </button>
+          <span className="text-sm font-semibold text-gray-100 truncate">My Models</span>
+
+          <div className="flex items-center gap-2.5">
+            <div className="relative flex items-center w-64">
+              <svg
+                className="absolute left-2.5 text-gray-500 pointer-events-none"
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                ref={libraryFilterRef}
+                type="text"
+                className="w-full py-1.5 pr-3 pl-8 rounded-lg border border-[#2e323b] bg-[#1f2229] text-[#e6e8ee] text-xs outline-none focus:border-blue-500 placeholder:text-gray-500 transition-colors"
+                value={libraryFilter}
+                onChange={(e) => setLibraryFilter(e.target.value)}
+                placeholder="Filter models... (Ctrl + F)"
+              />
+            </div>
+
+            <button
+              type="button"
+              className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors shrink-0"
+              onClick={() => void onSelectLocalFile()}
+              disabled={isBusyLoadingModel}
+            >
+              Select Local .gguf File
+            </button>
+          </div>
         </header>
 
         {error && (
@@ -369,55 +420,97 @@ export function ModelSearchView({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-2">
-          {downloadedModels.length === 0 ? (
-            <div className="p-4 text-center text-[13px] text-gray-500">
-              No models downloaded yet. Switch to Model Search in the sidebar to download a .gguf
-              model, or click &quot;Select Local .gguf File&quot;.
+        <div className="flex-1 overflow-auto">
+          {filteredLibraryModels.length === 0 ? (
+            <div className="p-8 text-center text-[13px] text-gray-500">
+              {downloadedModels.length === 0
+                ? 'No models downloaded yet. Switch to Model Search in the sidebar to download a .gguf model, or click "Select Local .gguf File".'
+                : 'No models match your filter.'}
             </div>
           ) : (
-            downloadedModels.map((model) => (
-              <div
-                key={model.path}
-                className="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg bg-[#111318] border border-[#262b36]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <ModelIcon modelId={model.name} size={34} />
-                  <div className="flex flex-col min-w-0 gap-0.5">
-                    <span className="text-[13px] font-medium text-gray-100 truncate">
-                      {model.name}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {model.quantization && (
-                        <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
-                          {model.quantization}
-                        </span>
-                      )}
-                      <span className="text-[11px] text-gray-400">
+            <table className="w-full border-collapse text-left text-[12.5px]">
+              <thead className="sticky top-0 bg-[#181b22] border-b border-[#262b36] text-[11.5px] font-medium text-gray-400 z-10">
+                <tr>
+                  <th className="py-2.5 pl-4 pr-3 font-medium">Name</th>
+                  <th className="py-2.5 px-3 font-medium">Quantization</th>
+                  <th className="py-2.5 px-3 font-medium">Size</th>
+                  <th className="py-2.5 pl-3 pr-4 font-medium text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredLibraryModels.map((model) => {
+                  const isSelected = selectedLibraryPath === model.path
+                  return (
+                    <tr
+                      key={model.path}
+                      onClick={() => setSelectedLibraryPath(model.path)}
+                      onDoubleClick={() => void onLoadModel(model.path)}
+                      className={`border-b border-[#222631] cursor-pointer transition-colors ${
+                        isSelected ? 'bg-[#323980]/75 text-white' : 'text-gray-200 hover:bg-[#20242d]'
+                      }`}
+                    >
+                      <td className="py-2.5 pl-4 pr-3 max-w-[360px]">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ModelIcon modelId={model.name} size={22} />
+                          <span className="truncate font-medium" title={model.name}>
+                            {model.displayName || model.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {model.quantization && (
+                          <span className="inline-block px-2 py-0.5 rounded border border-indigo-400/50 bg-indigo-500/10 text-indigo-200 text-[11px] font-mono">
+                            {model.quantization}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums text-gray-300">
                         {formatBytes(model.sizeBytes)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                    disabled={isBusyLoadingModel}
-                    onClick={() => void onLoadModel(model.path)}
-                  >
-                    {isBusyLoadingModel ? 'Loading...' : 'Load'}
-                  </button>
-                  <button
-                    type="button"
-                    className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
-                    onClick={() => setModelToDelete(model)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))
+                      </td>
+                      <td className="py-2.5 pl-3 pr-4 whitespace-nowrap text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            className="px-2.5 py-1 rounded-md bg-blue-600 text-white text-xs font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                            disabled={isBusyLoadingModel}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              void onLoadModel(model.path)
+                            }}
+                          >
+                            {isBusyLoadingModel ? 'Loading...' : 'Load'}
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex items-center justify-center p-1.5 rounded-md border border-[#343844] bg-[#242832] text-gray-300 hover:text-red-400 hover:border-red-500/40 cursor-pointer transition-colors"
+                            title="Delete model"
+                            aria-label="Delete model"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setModelToDelete(model)
+                            }}
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="13"
+                              height="13"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                              <path d="M10 11v6" />
+                              <path d="M14 11v6" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           )}
         </div>
 

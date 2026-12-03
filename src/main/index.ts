@@ -173,6 +173,17 @@ app.whenReady().then(() => {
     await llmService.resetChat(systemPrompt)
   })
 
+  ipcMain.handle(
+    'llm:sync-history',
+    async (
+      _event,
+      messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+      systemPrompt?: string
+    ) => {
+      await llmService.syncChatHistory(messages, systemPrompt)
+    }
+  )
+
   ipcMain.handle('system:get-stats', () => {
     return getSystemStats()
   })

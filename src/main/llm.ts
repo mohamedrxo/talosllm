@@ -1,5 +1,11 @@
 import { basename } from 'path'
-import type { Llama, LlamaChatSession, LlamaContext, LlamaModel } from 'node-llama-cpp'
+import type {
+  ChatHistoryItem,
+  Llama,
+  LlamaChatSession,
+  LlamaContext,
+  LlamaModel
+} from 'node-llama-cpp'
 
 export interface LoadModelResult {
   modelPath: string
@@ -114,6 +120,37 @@ class LocalLLMService {
       systemPrompt !== undefined ? systemPrompt.trim() || undefined : this.currentSystemPrompt
 
     await this.recreateSession(normalizedPrompt)
+  }
+
+  async syncChatHistory(
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+    systemPrompt?: string
+  ): Promise<void> {
+    if (this.generating) {
+      this.stopGeneration()
+    }
+
+    if (!this.context || !this.session) {
+      return
+    }
+
+    const normalizedPrompt =
+      systemPrompt !== undefined ? systemPrompt.trim() || undefined : this.currentSystemPrompt
+
+    const history: ChatHistoryItem[] = []
+    if (normalizedPrompt) {
+      history.push({ type: 'system', text: normalizedPrompt })
+    }
+    for (const msg of messages) {
+      if (msg.role === 'user') {
+        history.push({ type: 'user', text: msg.content })
+      } else if (msg.content) {
+        history.push({ type: 'model', response: [msg.content] })
+      }
+    }
+
+    this.session.setChatHistory(history)
+    this.currentSystemPrompt = normalizedPrompt
   }
 
   getModelInfo(): LoadModelResult | null {
