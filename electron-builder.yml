@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: my-local-llm
+appId: com.mylocalllm.app
+productName: My Local LLM
 directories:
   buildResources: build
 files:
@@ -11,6 +11,8 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+  - node_modules/node-llama-cpp/**
+  - node_modules/@node-llama-cpp/**
 win:
   executableName: my-local-llm
 nsis:
@@ -31,13 +33,9 @@ dmg:
 linux:
   target:
     - AppImage
-    - snap
     - deb
-  maintainer: electronjs.org
+  maintainer: My Local LLM <noreply@mylocalllm.app>
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
