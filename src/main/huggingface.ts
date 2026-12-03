@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, net } from 'electron'
 import {
   createWriteStream,
   existsSync,
@@ -178,6 +178,24 @@ function stripYamlFrontmatter(markdown: string): string {
   return markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '').trim()
 }
 
+async function safeFetch(url: string, init?: RequestInit): Promise<Response> {
+  if (!net.isOnline()) {
+    throw new Error('OFFLINE: No internet connection. Please check your network and try again.')
+  }
+
+  try {
+    return await fetch(url, init)
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err
+    }
+    throw new Error(
+      'OFFLINE: Unable to connect to Hugging Face. Please check your internet connection.',
+      { cause: err }
+    )
+  }
+}
+
 class HuggingFaceService {
   private abortController: AbortController | null = null
   private downloading = false
@@ -234,7 +252,7 @@ class HuggingFaceService {
       params.set('search', trimmed)
     }
 
-    const response = await fetch(`https://huggingface.co/api/models?${params.toString()}`)
+    const response = await safeFetch(`https://huggingface.co/api/models?${params.toString()}`)
     if (!response.ok) {
       throw new Error(`Hugging Face search failed (${response.status} ${response.statusText})`)
     }
@@ -267,8 +285,8 @@ class HuggingFaceService {
     const encodedRepo = `${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`
 
     const [metaRes, readmeRes] = await Promise.all([
-      fetch(`https://huggingface.co/api/models/${encodedRepo}?blobs=true`),
-      fetch(`https://huggingface.co/${encodedRepo}/raw/main/README.md`).catch(() => null)
+      safeFetch(`https://huggingface.co/api/models/${encodedRepo}?blobs=true`),
+      safeFetch(`https://huggingface.co/${encodedRepo}/raw/main/README.md`).catch(() => null)
     ])
 
     if (!metaRes.ok) {
@@ -342,7 +360,7 @@ class HuggingFaceService {
     const signal = this.abortController.signal
 
     try {
-      const response = await fetch(url, { signal, redirect: 'follow' })
+      const response = await safeFetch(url, { signal, redirect: 'follow' })
       if (!response.ok) {
         throw new Error(`Download failed (${response.status} ${response.statusText})`)
       }

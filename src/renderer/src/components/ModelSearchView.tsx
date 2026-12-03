@@ -63,10 +63,30 @@ export function ModelSearchView({
   const [isQuantMenuOpen, setIsQuantMenuOpen] = useState(false)
   const [modelToDelete, setModelToDelete] = useState<DownloadedModelInfo | null>(null)
   const [leftPaneWidth, setLeftPaneWidth] = useState(350)
+  const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [error, setError] = useState<string | null>(null)
   const hasMountedRef = useRef(false)
   const quantMenuRef = useRef<HTMLDivElement | null>(null)
   const splitContainerRef = useRef<HTMLDivElement | null>(null)
+
+  const handleRequestError = (err: unknown, fallback: string): void => {
+    const raw = err instanceof Error ? err.message : fallback
+    const cleaned = raw
+      .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '')
+      .trim()
+
+    if (
+      !navigator.onLine ||
+      cleaned.startsWith('OFFLINE:') ||
+      /fetch failed|network|enotfound|econnrefused|etimedout|eai_again/i.test(cleaned)
+    ) {
+      setIsOffline(true)
+      setError(null)
+      return
+    }
+
+    setError(cleaned || fallback)
+  }
 
   const refreshDownloaded = async (): Promise<void> => {
     try {
@@ -84,12 +104,13 @@ export function ModelSearchView({
     setError(null)
     try {
       const details = await window.api.getHFModelDetails(repoId)
+      setIsOffline(false)
       setModelDetails(details)
       const preferred =
         details.files.find((f) => f.quantization === 'Q4_K_M') ?? details.files[0] ?? null
       setSelectedFilename(preferred ? preferred.filename : '')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load model details.')
+      handleRequestError(err, 'Failed to load model details.')
     } finally {
       setIsLoadingDetails(false)
     }
@@ -100,6 +121,7 @@ export function ModelSearchView({
     setError(null)
     try {
       const results = await window.api.searchHFModels(searchQuery, sortBy)
+      setIsOffline(false)
       setModels(results)
       if (results.length > 0) {
         void selectModel(results[0].id)
@@ -108,7 +130,7 @@ export function ModelSearchView({
         setModelDetails(null)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to search Hugging Face.')
+      handleRequestError(err, 'Failed to search Hugging Face.')
     } finally {
       setIsSearching(false)
     }
@@ -136,6 +158,14 @@ export function ModelSearchView({
 
     const timer = window.setTimeout(() => {
       void (async () => {
+        if (!navigator.onLine) {
+          if (active) {
+            setIsOffline(true)
+            setIsSearching(false)
+            setError(null)
+          }
+          return
+        }
         setIsSearching(true)
         setError(null)
         try {
@@ -143,6 +173,7 @@ export function ModelSearchView({
           if (trimmed.includes('/') && !trimmed.includes(' ')) {
             const details = await window.api.getHFModelDetails(trimmed)
             if (!active) return
+            setIsOffline(false)
             setSelectedModelId(details.id)
             setModelDetails(details)
             const preferred =
@@ -151,6 +182,7 @@ export function ModelSearchView({
           } else {
             const results = await window.api.searchHFModels(trimmed, sort)
             if (!active) return
+            setIsOffline(false)
             setModels(results)
             if (results.length > 0) {
               const details = await window.api.getHFModelDetails(results[0].id)
@@ -167,7 +199,7 @@ export function ModelSearchView({
           }
         } catch (err) {
           if (active) {
-            setError(err instanceof Error ? err.message : 'Failed to load Hugging Face models.')
+            handleRequestError(err, 'Failed to load Hugging Face models.')
           }
         } finally {
           if (active) setIsSearching(false)
@@ -179,6 +211,23 @@ export function ModelSearchView({
       active = false
       window.clearTimeout(timer)
     }
+  }, [query, sort])
+
+  useEffect(() => {
+    const handleOnline = (): void => {
+      setIsOffline(false)
+      void runSearch(query, sort)
+    }
+    const handleOffline = (): void => {
+      setIsOffline(true)
+    }
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, sort])
 
   useEffect(() => {
@@ -259,7 +308,7 @@ export function ModelSearchView({
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Download failed.'
       if (!msg.toLowerCase().includes('abort')) {
-        setError(msg)
+        handleRequestError(err, 'Download failed.')
       }
     } finally {
       setIsDownloading(false)
@@ -427,6 +476,36 @@ export function ModelSearchView({
 
   return (
     <div className="flex flex-col h-full w-full bg-[#181b22]">
+      {isOffline && (
+        <div
+          className="flex items-center justify-between gap-3 px-4 py-2.5 bg-amber-500/15 border-b border-amber-500/40 text-amber-200 text-[13px] shrink-0"
+          role="status"
+        >
+          <div className="flex items-center gap-2">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="1" y1="1" x2="23" y2="23" />
+              <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" />
+              <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" />
+              <path d="M10.71 5.05A16 16 0 0 1 22.58 9" />
+              <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+              <line x1="12" y1="20" x2="12.01" y2="20" />
+            </svg>
+            <span>
+              You are not connected to the internet. Connect to a network to search and download
+              models.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-100 text-xs font-semibold cursor-pointer hover:bg-amber-500/30 transition-colors"
+            onClick={() => void runSearch(query, sort)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {error && (
         <div
           className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-600/15 border-b border-red-600/40 text-red-300 text-[13px] shrink-0"
@@ -778,14 +857,23 @@ export function ModelSearchView({
                         </div>
 
                         {existingDownloaded ? (
-                          <button
-                            type="button"
-                            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                            disabled={isBusyLoadingModel}
-                            onClick={() => void onLoadModel(existingDownloaded.path)}
-                          >
-                            {isBusyLoadingModel ? 'Loading...' : 'Load Model'}
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                              disabled={isBusyLoadingModel}
+                              onClick={() => void onLoadModel(existingDownloaded.path)}
+                            >
+                              {isBusyLoadingModel ? 'Loading...' : 'Load Model'}
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+                              onClick={() => setModelToDelete(existingDownloaded)}
+                            >
+                              Delete
+                            </button>
+                          </div>
                         ) : (
                           <button
                             type="button"
@@ -833,6 +921,56 @@ export function ModelSearchView({
           )}
         </div>
       </div>
+
+      {modelToDelete && (
+        <div
+          className="fixed inset-0 bg-black/70 flex items-center justify-center p-5 z-50"
+          onClick={() => setModelToDelete(null)}
+        >
+          <div
+            className="w-full max-w-[440px] p-5 rounded-xl bg-[#1c1f27] border border-[#343844] shadow-2xl flex flex-col gap-3"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+          >
+            <h3 className="m-0 text-base font-semibold text-gray-100">Delete Model</h3>
+            <p className="m-0 text-[13.5px] text-slate-300">
+              Are you sure you want to delete this model?
+            </p>
+            <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-[#111318] border border-[#2a303d]">
+              <ModelIcon modelId={modelToDelete.name} size={28} />
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-[13px] font-semibold text-gray-100 break-all">
+                  {modelToDelete.name}
+                </span>
+                <span className="text-[11px] text-gray-400">
+                  {modelToDelete.quantization ? `${modelToDelete.quantization} · ` : ''}
+                  {formatBytes(modelToDelete.sizeBytes)}
+                </span>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-1">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+                onClick={() => setModelToDelete(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-[13px] font-medium cursor-pointer hover:bg-red-700 transition-colors"
+                onClick={() => {
+                  const targetPath = modelToDelete.path
+                  setModelToDelete(null)
+                  void handleDeleteDownloaded(targetPath)
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
