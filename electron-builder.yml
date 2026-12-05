@@ -1,5 +1,5 @@
-appId: com.mylocalllm.app
-productName: My Local LLM
+appId: com.talosllm.app
+productName: TalosLLM
 directories:
   buildResources: build
 files:
@@ -14,7 +14,7 @@ asarUnpack:
   - node_modules/node-llama-cpp/**
   - node_modules/@node-llama-cpp/**
 win:
-  executableName: my-local-llm
+  executableName: talosllm
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
@@ -34,7 +34,7 @@ linux:
   target:
     - AppImage
     - deb
-  maintainer: My Local LLM <noreply@mylocalllm.app>
+  maintainer: TalosLLM <noreply@talosllm.app>
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}

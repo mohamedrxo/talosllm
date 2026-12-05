@@ -1,5 +1,5 @@
 {
-  "name": "my-local-llm",
+  "name": "talosllm",
   "version": "1.0.0",
   "description": "An Electron application with React and TypeScript",
   "main": "./out/main/index.js",
@@ -23,6 +23,7 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
+    "highlight.js": "^11.12.0",
     "node-llama-cpp": "^3.22.4",
     "react-markdown": "^10.1.0",
     "rehype-raw": "^7.0.0",
