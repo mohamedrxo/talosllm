@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ModelSearchView, type HFSortOption } from './components/ModelSearchView'
 import { ResourceGraph } from './components/ResourceGraph'
-import { ModelIcon } from './components/ModelIcon'
 import { ChatMessageContent } from './components/ChatMessageContent'
+import { DownloadManager, type DownloadItem } from './components/DownloadManager'
+import { ModelSelectorModal } from './components/ModelSelectorModal'
 
 type SystemStats = Awaited<ReturnType<typeof window.api.getSystemStats>>
 type DownloadedModelInfo = Awaited<ReturnType<typeof window.api.listDownloadedModels>>[number]
@@ -17,6 +18,8 @@ interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   modelName?: string
+  tokenCount?: number
+  tokensPerSecond?: number
 }
 
 interface ChatThread {
@@ -70,6 +73,17 @@ function App(): React.JSX.Element {
   const [input, setInput] = useState('')
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false)
   const [libraryModels, setLibraryModels] = useState<DownloadedModelInfo[]>([])
+  const [modelRecencyMap, setModelRecencyMap] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem('talosllm-model-recency-v1')
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {}
+    } catch {
+      return {}
+    }
+  })
+  const [downloads, setDownloads] = useState<DownloadItem[]>([])
+  const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false)
+  const [libraryVersion, setLibraryVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
@@ -79,7 +93,6 @@ function App(): React.JSX.Element {
 
   const messagesContainerRef = useRef<HTMLElement | null>(null)
   const shouldAutoScrollRef = useRef(true)
-  const modelMenuRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const activeChat = chats.find((c) => c.id === activeChatId) ?? chats[0]
   const messages = activeChat?.messages ?? []
@@ -122,8 +135,28 @@ function App(): React.JSX.Element {
     })
 
     const removeDoneListener = window.api.onDone((payload) => {
+      const targetId = generatingChatIdRef.current ?? activeChatIdRef.current
       generatingChatIdRef.current = null
       setIsGenerating(false)
+      if (payload.tokensPerSecond !== undefined && payload.tokenCount !== undefined) {
+        setChats((prev) =>
+          prev.map((chat) => {
+            if (chat.id !== targetId || chat.messages.length === 0) return chat
+            const last = chat.messages[chat.messages.length - 1]
+            if (last.role !== 'assistant') return chat
+            const updatedMessages = [...chat.messages]
+            updatedMessages[updatedMessages.length - 1] = {
+              ...last,
+              tokenCount: payload.tokenCount,
+              tokensPerSecond: payload.tokensPerSecond
+            }
+            return {
+              ...chat,
+              messages: updatedMessages
+            }
+          })
+        )
+      }
       if (payload.error) {
         setError(payload.error)
       }
@@ -139,6 +172,35 @@ function App(): React.JSX.Element {
       removeDoneListener()
       removeModelLoadedListener()
     }
+  }, [])
+
+  useEffect(() => {
+    const unsubscribe = window.api.onHFDownloadProgress((progress) => {
+      setDownloads((prev) =>
+        prev.map((item) => {
+          if (item.filename !== progress.filename) return item
+          const totalBytes = progress.totalBytes > 0 ? progress.totalBytes : item.totalBytes
+          const percent =
+            progress.status === 'completed'
+              ? 100
+              : totalBytes > 0
+                ? Math.min(100, Math.round((progress.downloadedBytes / totalBytes) * 100))
+                : progress.percent
+          return {
+            ...item,
+            downloadedBytes: progress.downloadedBytes,
+            totalBytes,
+            percent,
+            bytesPerSecond: progress.bytesPerSecond,
+            status: progress.status
+          }
+        })
+      )
+      if (progress.status === 'completed') {
+        setLibraryVersion((v) => v + 1)
+      }
+    })
+    return () => unsubscribe()
   }, [])
 
   useEffect(() => {
@@ -180,17 +242,6 @@ function App(): React.JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    if (!isModelMenuOpen) return
-    const handleClickOutside = (e: MouseEvent): void => {
-      if (modelMenuRef.current && !modelMenuRef.current.contains(e.target as Node)) {
-        setIsModelMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [isModelMenuOpen])
-
   const toggleModelMenu = async (): Promise<void> => {
     if (isLoadingModel || isGenerating) return
     if (isModelMenuOpen) {
@@ -215,6 +266,15 @@ function App(): React.JSX.Element {
     try {
       const result = await window.api.loadModel(modelPath, DEFAULT_SYSTEM_PROMPT)
       setModelName(result.modelName)
+      setModelRecencyMap((prev) => {
+        const next = { ...prev, [modelPath]: Date.now() }
+        try {
+          localStorage.setItem('talosllm-model-recency-v1', JSON.stringify(next))
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next
+      })
       if (activeChat && activeChat.messages.length > 0) {
         await window.api.syncChatHistory(activeChat.messages, DEFAULT_SYSTEM_PROMPT)
       }
@@ -225,6 +285,110 @@ function App(): React.JSX.Element {
       setIsLoadingModel(false)
     }
   }
+
+  const handleStartDownload = (url: string, filename: string, sizeBytes = 0): void => {
+    setDownloads((prev) => {
+      const existing = prev.find((d) => d.filename === filename)
+      if (existing) {
+        return prev.map((d) =>
+          d.filename === filename
+            ? {
+                ...d,
+                url,
+                totalBytes: d.totalBytes || sizeBytes,
+                status: 'downloading',
+                bytesPerSecond: 0,
+                error: undefined
+              }
+            : d
+        )
+      }
+      return [
+        {
+          filename,
+          url,
+          downloadedBytes: 0,
+          totalBytes: sizeBytes,
+          percent: 0,
+          bytesPerSecond: 0,
+          status: 'downloading'
+        },
+        ...prev
+      ]
+    })
+
+    void (async () => {
+      try {
+        const result = await window.api.downloadHFModel(url, filename)
+        if (result) {
+          setDownloads((prev) =>
+            prev.map((d) =>
+              d.filename === filename
+                ? {
+                    ...d,
+                    downloadedBytes: result.sizeBytes,
+                    totalBytes: result.sizeBytes,
+                    percent: 100,
+                    bytesPerSecond: 0,
+                    status: 'completed'
+                  }
+                : d
+            )
+          )
+          setLibraryVersion((v) => v + 1)
+        }
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : 'Download failed.'
+        const cleaned = raw
+          .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '')
+          .trim()
+        if (!cleaned.toLowerCase().includes('abort')) {
+          setDownloads((prev) =>
+            prev.map((d) =>
+              d.filename === filename
+                ? { ...d, status: 'error', bytesPerSecond: 0, error: cleaned || 'Download failed.' }
+                : d
+            )
+          )
+        }
+      }
+    })()
+  }
+
+  const handlePauseDownload = (filename: string): void => {
+    setDownloads((prev) =>
+      prev.map((d) =>
+        d.filename === filename ? { ...d, status: 'paused', bytesPerSecond: 0 } : d
+      )
+    )
+    void window.api.pauseHFDownload(filename)
+  }
+
+  const handleResumeDownload = (item: DownloadItem): void => {
+    handleStartDownload(item.url, item.filename, item.totalBytes)
+  }
+
+  const handleDeleteDownload = (filename: string): void => {
+    void window.api.cancelHFDownload(filename)
+    setDownloads((prev) => prev.filter((d) => d.filename !== filename))
+  }
+
+  const handleClearCompletedDownloads = (): void => {
+    setDownloads((prev) => prev.filter((d) => d.status !== 'completed' && d.status !== 'error'))
+  }
+
+  const downloadManagerNode = (
+    <DownloadManager
+      downloads={downloads}
+      isOpen={isDownloadMenuOpen}
+      onToggleOpen={() => setIsDownloadMenuOpen((prev) => !prev)}
+      onClose={() => setIsDownloadMenuOpen(false)}
+      onPause={handlePauseDownload}
+      onResume={handleResumeDownload}
+      onDelete={handleDeleteDownload}
+      onClearCompleted={handleClearCompletedDownloads}
+    />
+  )
 
   const handleSelectModel = async (): Promise<void> => {
     if (isLoadingModel || isGenerating) return
@@ -277,10 +441,29 @@ function App(): React.JSX.Element {
     setIsGenerating(true)
 
     try {
-      await window.api.sendMessage(trimmed, {
+      const result = await window.api.sendMessage(trimmed, {
         temperature: DEFAULT_TEMPERATURE,
         systemPrompt: DEFAULT_SYSTEM_PROMPT
       })
+      if (result && result.tokensPerSecond !== undefined && result.tokenCount !== undefined) {
+        setChats((prev) =>
+          prev.map((chat) => {
+            if (chat.id !== targetChatId || chat.messages.length === 0) return chat
+            const last = chat.messages[chat.messages.length - 1]
+            if (last.role !== 'assistant') return chat
+            const updatedMessages = [...chat.messages]
+            updatedMessages[updatedMessages.length - 1] = {
+              ...last,
+              tokenCount: result.tokenCount,
+              tokensPerSecond: result.tokensPerSecond
+            }
+            return {
+              ...chat,
+              messages: updatedMessages
+            }
+          })
+        )
+      }
     } catch (err) {
       generatingChatIdRef.current = null
       setIsGenerating(false)
@@ -672,7 +855,7 @@ function App(): React.JSX.Element {
             <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 bg-[#181b22] border-b border-[#262b36] shrink-0">
               <div className="min-w-0" />
 
-              <div className="relative justify-self-center" ref={modelMenuRef}>
+              <div className="justify-self-center">
                 <button
                   type="button"
                   className="inline-flex items-center gap-2 max-w-[420px] px-3.5 py-1.5 rounded-lg border border-[#2e3442] bg-[#21252e] text-gray-100 text-[13px] font-semibold cursor-pointer hover:bg-[#292e39] hover:border-[#464e62] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
@@ -698,74 +881,9 @@ function App(): React.JSX.Element {
                   </span>
                   <span className="text-xs text-gray-400">▾</span>
                 </button>
-
-                {isModelMenuOpen && (
-                  <div className="absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 w-[420px] max-w-[90vw] z-45 rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl overflow-hidden">
-                    <div className="px-3 py-2 text-xs font-semibold text-gray-200 border-b border-[#2b2f39] bg-[#242730]">
-                      Library Models
-                    </div>
-                    <div className="max-h-60 overflow-y-auto p-1 flex flex-col gap-0.5">
-                      {libraryModels.length === 0 ? (
-                        <div className="py-5 px-3.5 text-center text-[13px] text-gray-400">
-                          No downloaded models in your Library yet.
-                        </div>
-                      ) : (
-                        libraryModels.map((model) => (
-                          <button
-                            key={model.path}
-                            type="button"
-                            className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-md text-left text-[12.5px] cursor-pointer transition-colors ${
-                              modelName === model.name
-                                ? 'bg-[#2e3446] text-white'
-                                : 'text-gray-200 hover:bg-[#2a2e38]'
-                            }`}
-                            onClick={() => void loadModelFromPath(model.path)}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <ModelIcon modelId={model.name} size={22} />
-                              <span className="truncate font-medium" title={model.name}>
-                                {model.name}
-                              </span>
-                              {model.quantization && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-slate-300 text-[11px] font-mono shrink-0">
-                                  {model.quantization}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-xs text-gray-400 tabular-nums shrink-0">
-                              {formatGB(model.sizeBytes)} GB
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                    <div className="flex justify-between gap-2 px-3 py-2.5 border-t border-[#2b2f39] bg-[#191c22]">
-                      <button
-                        type="button"
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
-                        onClick={() => {
-                          setIsModelMenuOpen(false)
-                          setActiveView('library')
-                        }}
-                      >
-                        Open Library
-                      </button>
-                      <button
-                        type="button"
-                        className="flex-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 transition-colors"
-                        onClick={() => {
-                          setIsModelMenuOpen(false)
-                          setActiveView('search')
-                        }}
-                      >
-                        Download Models
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
 
-              <div className="min-w-0" />
+              <div className="min-w-0 justify-self-end">{downloadManagerNode}</div>
             </header>
 
             {error && (
@@ -840,7 +958,7 @@ function App(): React.JSX.Element {
                           isStreaming={isLastAssistant}
                         />
                         {!isLastAssistant && displayContent && (
-                          <div className="flex items-center gap-1 mt-2">
+                          <div className="flex items-center gap-2.5 mt-2">
                             <button
                               type="button"
                               className={`inline-flex items-center gap-1.5 p-1.5 rounded-md text-xs cursor-pointer transition-colors ${
@@ -884,6 +1002,12 @@ function App(): React.JSX.Element {
                                 </svg>
                               )}
                             </button>
+                            {msg.tokensPerSecond !== undefined && msg.tokensPerSecond > 0 && (
+                              <span className="text-[11px] text-gray-500 tabular-nums">
+                                {msg.tokensPerSecond.toFixed(1)} tok/s
+                                {msg.tokenCount ? ` · ${msg.tokenCount} tokens` : ''}
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1000,11 +1124,36 @@ function App(): React.JSX.Element {
             sort={sort}
             ramTotalBytes={systemStats?.ramTotalBytes}
             isBusyLoadingModel={isLoadingModel || isGenerating}
+            downloads={downloads}
+            libraryVersion={libraryVersion}
+            onStartDownload={handleStartDownload}
+            headerAction={downloadManagerNode}
             onLoadModel={loadModelFromPath}
             onSelectLocalFile={handleSelectModel}
           />
         )}
       </div>
+
+      <ModelSelectorModal
+        isOpen={isModelMenuOpen}
+        models={libraryModels}
+        loadedModelName={modelName}
+        recentMap={modelRecencyMap}
+        onClose={() => setIsModelMenuOpen(false)}
+        onSelectModel={(modelPath) => void loadModelFromPath(modelPath)}
+        onOpenLibrary={() => {
+          setIsModelMenuOpen(false)
+          setActiveView('library')
+        }}
+        onOpenSearch={() => {
+          setIsModelMenuOpen(false)
+          setActiveView('search')
+        }}
+        onSelectLocalFile={() => {
+          setIsModelMenuOpen(false)
+          void handleSelectModel()
+        }}
+      />
     </div>
   )
 }

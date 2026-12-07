@@ -62,7 +62,12 @@ class LocalLLMService {
     prompt: string,
     options: SendMessageOptions,
     onToken: (token: string) => void
-  ): Promise<{ aborted: boolean }> {
+  ): Promise<{
+    aborted: boolean
+    tokenCount: number
+    tokensPerSecond: number
+    durationSeconds: number
+  }> {
     if (!this.session || !this.context) {
       throw new Error('No model loaded. Please select a .gguf model first.')
     }
@@ -83,17 +88,48 @@ class LocalLLMService {
     this.abortController = new AbortController()
     const signal = this.abortController.signal
 
+    let tokenCount = 0
+    let chunkCount = 0
+    let firstTokenAt: number | null = null
+
     try {
-      await this.session.prompt(prompt, {
+      const responseText = await this.session.prompt(prompt, {
         temperature: options.temperature,
         signal,
         stopOnAbortSignal: true,
+        onToken: (tokens) => {
+          if (firstTokenAt === null) {
+            firstTokenAt = performance.now()
+          }
+          tokenCount += tokens.length
+        },
         onTextChunk: (chunk) => {
+          if (firstTokenAt === null) {
+            firstTokenAt = performance.now()
+          }
+          chunkCount += 1
           onToken(chunk)
         }
       })
 
-      return { aborted: signal.aborted }
+      if (tokenCount === 0) {
+        tokenCount =
+          responseText && this.model
+            ? this.model.tokenize(responseText).length || chunkCount
+            : chunkCount
+      }
+
+      const durationSeconds =
+        firstTokenAt !== null ? Math.max(0.001, (performance.now() - firstTokenAt) / 1000) : 0
+      const tokensPerSecond =
+        durationSeconds > 0 && tokenCount > 0 ? Number((tokenCount / durationSeconds).toFixed(1)) : 0
+
+      return {
+        aborted: signal.aborted,
+        tokenCount,
+        tokensPerSecond,
+        durationSeconds: Number(durationSeconds.toFixed(2))
+      }
     } finally {
       this.generating = false
       this.abortController = null

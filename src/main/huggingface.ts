@@ -58,12 +58,15 @@ export interface DownloadedModelInfo {
   modifiedAt: string
 }
 
+export type DownloadStatus = 'downloading' | 'paused' | 'completed' | 'error'
+
 export interface DownloadProgress {
   filename: string
   downloadedBytes: number
   totalBytes: number
   percent: number
   bytesPerSecond: number
+  status: DownloadStatus
 }
 
 interface HFApiModelItem {
@@ -250,8 +253,10 @@ function buildDownloadedModelInfo(filename: string, fullPath: string, sizeBytes:
 }
 
 class HuggingFaceService {
-  private abortController: AbortController | null = null
-  private downloading = false
+  private activeDownloads = new Map<
+    string,
+    { controller: AbortController; paused: boolean; deleted: boolean }
+  >()
 
   getModelsDir(): string {
     const dir = join(app.getPath('userData'), 'models')
@@ -389,26 +394,45 @@ class HuggingFaceService {
     url: string,
     filename: string,
     onProgress: (progress: DownloadProgress) => void
-  ): Promise<DownloadedModelInfo> {
-    if (this.downloading) {
-      throw new Error('A model download is already in progress.')
-    }
-
+  ): Promise<DownloadedModelInfo | null> {
     const safeName = basename(filename.trim())
     if (!safeName.toLowerCase().endsWith('.gguf')) {
       throw new Error('Filename must end with .gguf')
+    }
+
+    if (this.activeDownloads.has(safeName)) {
+      throw new Error(`Download already in progress for ${safeName}.`)
     }
 
     const modelsDir = this.getModelsDir()
     const finalPath = join(modelsDir, safeName)
     const partPath = `${finalPath}.part`
 
-    this.downloading = true
-    this.abortController = new AbortController()
-    const signal = this.abortController.signal
+    const controller = new AbortController()
+    const entry = { controller, paused: false, deleted: false }
+    this.activeDownloads.set(safeName, entry)
+    const signal = controller.signal
 
     try {
-      const response = await safeFetch(url, { signal, redirect: 'follow' })
+      let resumeFromBytes = existsSync(partPath) ? statSync(partPath).size : 0
+      const headers: Record<string, string> = {}
+      if (resumeFromBytes > 0) {
+        headers.Range = `bytes=${resumeFromBytes}-`
+      }
+
+      let response = await safeFetch(url, { signal, redirect: 'follow', headers })
+      if (response.status === 416 && resumeFromBytes > 0) {
+        if (existsSync(partPath)) {
+          try {
+            unlinkSync(partPath)
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
+        resumeFromBytes = 0
+        response = await safeFetch(url, { signal, redirect: 'follow' })
+      }
+
       if (!response.ok) {
         throw new Error(`Download failed (${response.status} ${response.statusText})`)
       }
@@ -416,19 +440,37 @@ class HuggingFaceService {
         throw new Error('Response body is empty.')
       }
 
-      const totalBytes = Number(response.headers.get('content-length') ?? 0)
-      let downloadedBytes = 0
+      const isResumed = resumeFromBytes > 0 && response.status === 206
+      if (!isResumed) {
+        resumeFromBytes = 0
+      }
+
+      let totalBytes = 0
+      const contentRange = response.headers.get('content-range')
+      if (isResumed && contentRange) {
+        const match = /\/(\d+)$/.exec(contentRange)
+        if (match) {
+          totalBytes = Number(match[1])
+        }
+      }
+      if (totalBytes === 0) {
+        const contentLength = Number(response.headers.get('content-length') ?? 0)
+        totalBytes = contentLength > 0 ? resumeFromBytes + contentLength : 0
+      }
+
+      let downloadedBytes = resumeFromBytes
+      let sessionBytes = 0
       const startTime = Date.now()
       let lastEmit = 0
 
       const nodeStream = Readable.fromWeb(response.body as unknown as WebReadableStream<Uint8Array>)
-      const fileStream = createWriteStream(partPath)
+      const fileStream = createWriteStream(partPath, { flags: isResumed ? 'a' : 'w' })
 
       await new Promise<void>((resolvePromise, rejectPromise) => {
         const cleanupAndReject = (err: Error): void => {
           fileStream.destroy()
           nodeStream.destroy()
-          if (existsSync(partPath)) {
+          if (!entry.paused && existsSync(partPath)) {
             try {
               unlinkSync(partPath)
             } catch {
@@ -440,6 +482,7 @@ class HuggingFaceService {
 
         nodeStream.on('data', (chunk: Buffer) => {
           downloadedBytes += chunk.length
+          sessionBytes += chunk.length
           const now = Date.now()
           if (now - lastEmit >= 150 || (totalBytes > 0 && downloadedBytes >= totalBytes)) {
             lastEmit = now
@@ -452,7 +495,8 @@ class HuggingFaceService {
                 totalBytes > 0
                   ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
                   : 0,
-              bytesPerSecond: Math.round(downloadedBytes / elapsedSec)
+              bytesPerSecond: Math.round(sessionBytes / elapsedSec),
+              status: 'downloading'
             })
           }
         })
@@ -466,17 +510,78 @@ class HuggingFaceService {
 
       renameSync(partPath, finalPath)
       const finalStats = statSync(finalPath)
+      onProgress({
+        filename: safeName,
+        downloadedBytes: finalStats.size,
+        totalBytes: finalStats.size,
+        percent: 100,
+        bytesPerSecond: 0,
+        status: 'completed'
+      })
 
       return buildDownloadedModelInfo(safeName, finalPath, finalStats.size, finalStats.mtime)
+    } catch (err) {
+      if (entry.deleted) {
+        if (existsSync(partPath)) {
+          try {
+            unlinkSync(partPath)
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
+        return null
+      }
+      if (entry.paused) {
+        const currentBytes = existsSync(partPath) ? statSync(partPath).size : 0
+        onProgress({
+          filename: safeName,
+          downloadedBytes: currentBytes,
+          totalBytes: 0,
+          percent: 0,
+          bytesPerSecond: 0,
+          status: 'paused'
+        })
+        return null
+      }
+      throw err
     } finally {
-      this.downloading = false
-      this.abortController = null
+      this.activeDownloads.delete(safeName)
     }
   }
 
-  cancelDownload(): void {
-    if (this.abortController && !this.abortController.signal.aborted) {
-      this.abortController.abort()
+  pauseDownload(filename: string): void {
+    const safeName = basename(filename.trim())
+    const entry = this.activeDownloads.get(safeName)
+    if (entry && !entry.controller.signal.aborted) {
+      entry.paused = true
+      entry.controller.abort()
+    }
+  }
+
+  cancelDownload(filename: string): void {
+    const safeName = basename(filename.trim())
+    const entry = this.activeDownloads.get(safeName)
+    if (entry) {
+      entry.deleted = true
+      if (!entry.controller.signal.aborted) {
+        entry.controller.abort()
+      }
+      return
+    }
+
+    const partPath = `${join(this.getModelsDir(), safeName)}.part`
+    if (existsSync(partPath)) {
+      try {
+        unlinkSync(partPath)
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  }
+
+  cancelAllDownloads(): void {
+    for (const filename of Array.from(this.activeDownloads.keys())) {
+      this.cancelDownload(filename)
     }
   }
 }

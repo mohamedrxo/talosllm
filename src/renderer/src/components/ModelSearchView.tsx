@@ -5,18 +5,22 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import { ModelIcon } from './ModelIcon'
 import { CapabilityBadge } from './CapabilityBadge'
+import type { DownloadItem } from './DownloadManager'
 
 export type HFSortOption = NonNullable<Parameters<typeof window.api.searchHFModels>[1]>
 type HFModelSummary = Awaited<ReturnType<typeof window.api.searchHFModels>>[number]
 type HFModelDetails = Awaited<ReturnType<typeof window.api.getHFModelDetails>>
 type DownloadedModelInfo = Awaited<ReturnType<typeof window.api.listDownloadedModels>>[number]
-type DownloadProgress = Parameters<Parameters<typeof window.api.onHFDownloadProgress>[0]>[0]
 
 interface ModelSearchViewProps {
   mode: 'search' | 'library'
   sort: HFSortOption
   ramTotalBytes?: number
   isBusyLoadingModel: boolean
+  downloads: DownloadItem[]
+  libraryVersion: number
+  onStartDownload: (url: string, filename: string, sizeBytes?: number) => void
+  headerAction?: React.ReactNode
   onLoadModel: (modelPath: string) => Promise<void>
   onSelectLocalFile: () => Promise<void>
 }
@@ -45,6 +49,10 @@ export function ModelSearchView({
   sort,
   ramTotalBytes,
   isBusyLoadingModel,
+  downloads,
+  libraryVersion,
+  onStartDownload,
+  headerAction,
   onLoadModel,
   onSelectLocalFile
 }: ModelSearchViewProps): React.JSX.Element {
@@ -58,8 +66,6 @@ export function ModelSearchView({
   const [selectedFilename, setSelectedFilename] = useState<string>('')
 
   const [downloadedModels, setDownloadedModels] = useState<DownloadedModelInfo[]>([])
-  const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null)
-  const [isDownloading, setIsDownloading] = useState(false)
   const [isQuantMenuOpen, setIsQuantMenuOpen] = useState(false)
   const [modelToDelete, setModelToDelete] = useState<DownloadedModelInfo | null>(null)
   const [libraryFilter, setLibraryFilter] = useState('')
@@ -152,7 +158,7 @@ export function ModelSearchView({
     return () => {
       active = false
     }
-  }, [])
+  }, [libraryVersion])
 
   useEffect(() => {
     let active = true
@@ -234,13 +240,6 @@ export function ModelSearchView({
   }, [query, sort])
 
   useEffect(() => {
-    const unsubscribe = window.api.onHFDownloadProgress((progress) => {
-      setDownloadProgress(progress)
-    })
-    return () => unsubscribe()
-  }, [])
-
-  useEffect(() => {
     if (!isQuantMenuOpen) return
     const handleClickOutside = (e: MouseEvent): void => {
       if (quantMenuRef.current && !quantMenuRef.current.contains(e.target as Node)) {
@@ -304,35 +303,14 @@ export function ModelSearchView({
 
   const downloadedMap = new Map(downloadedModels.map((m) => [m.name, m]))
   const existingDownloaded = selectedFile ? downloadedMap.get(selectedFile.filename) : undefined
+  const currentDownload = selectedFile
+    ? downloads.find((d) => d.filename === selectedFile.filename)
+    : undefined
 
-  const handleDownload = async (): Promise<void> => {
-    if (!selectedFile || isDownloading) return
+  const handleDownload = (): void => {
+    if (!selectedFile) return
     setError(null)
-    setIsDownloading(true)
-    setDownloadProgress({
-      filename: selectedFile.filename,
-      downloadedBytes: 0,
-      totalBytes: selectedFile.sizeBytes,
-      percent: 0,
-      bytesPerSecond: 0
-    })
-
-    try {
-      await window.api.downloadHFModel(selectedFile.downloadUrl, selectedFile.filename)
-      await refreshDownloaded()
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Download failed.'
-      if (!msg.toLowerCase().includes('abort')) {
-        handleRequestError(err, 'Download failed.')
-      }
-    } finally {
-      setIsDownloading(false)
-      setDownloadProgress(null)
-    }
-  }
-
-  const handleCancelDownload = async (): Promise<void> => {
-    await window.api.cancelHFDownload()
+    onStartDownload(selectedFile.downloadUrl, selectedFile.filename, selectedFile.sizeBytes)
   }
 
   const handleDeleteDownloaded = async (modelPath: string): Promise<void> => {
@@ -400,6 +378,7 @@ export function ModelSearchView({
             >
               Select Local .gguf File
             </button>
+            {headerAction}
           </div>
         </header>
 
@@ -706,7 +685,8 @@ export function ModelSearchView({
         />
 
         {/* Right pane: Model Details */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden bg-[#1b1d23]">
+        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden bg-[#1b1d23] relative">
+          {headerAction && <div className="absolute top-3 right-4 z-30">{headerAction}</div>}
           {isLoadingDetails ? (
             <div className="p-4 text-center text-[13px] text-gray-500">
               Loading model details...
@@ -717,7 +697,7 @@ export function ModelSearchView({
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 pr-12">
                 <ModelIcon modelId={modelDetails.id} size={44} />
                 <div>
                   <h2 className="m-0 text-xl font-bold text-gray-100">{modelDetails.displayName}</h2>
@@ -808,8 +788,7 @@ export function ModelSearchView({
                     <div className="relative w-full" ref={quantMenuRef}>
                       <button
                         type="button"
-                        className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg border border-[#2e323b] bg-gradient-to-b from-[#252830] to-[#1d1f26] text-[#e6e8ee] text-[13px] cursor-pointer hover:border-[#464c5a] disabled:opacity-55 disabled:cursor-not-allowed transition-colors"
-                        disabled={isDownloading}
+                        className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg border border-[#2e323b] bg-gradient-to-b from-[#252830] to-[#1d1f26] text-[#e6e8ee] text-[13px] cursor-pointer hover:border-[#464c5a] transition-colors"
                         onClick={() => setIsQuantMenuOpen((prev) => !prev)}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -896,92 +875,70 @@ export function ModelSearchView({
                       )}
                     </div>
 
-                    {downloadProgress ? (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex justify-between gap-3 text-xs text-gray-300">
-                          <span className="font-semibold truncate">
-                            Downloading {downloadProgress.filename}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        {selectedFile?.quantization && (
+                          <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
+                            {selectedFile.quantization}
                           </span>
-                          <span>
-                            {formatBytes(downloadProgress.downloadedBytes)}
-                            {downloadProgress.totalBytes > 0
-                              ? ` / ${formatBytes(downloadProgress.totalBytes)} (${downloadProgress.percent}%)`
-                              : ''}
-                            {downloadProgress.bytesPerSecond > 0
-                              ? ` · ${formatBytes(downloadProgress.bytesPerSecond)}/s`
-                              : ''}
-                          </span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-[#262b36] overflow-hidden">
-                          <div
-                            className="h-full bg-blue-500 transition-all duration-150"
-                            style={{ width: `${downloadProgress.percent}%` }}
-                          />
-                        </div>
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-[13px] font-medium cursor-pointer hover:bg-red-700 transition-colors"
-                            onClick={() => void handleCancelDownload()}
+                        )}
+                        {fitsInRam !== null && (
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              fitsInRam
+                                ? 'bg-green-500/15 text-green-400'
+                                : 'bg-amber-500/15 text-amber-400'
+                            }`}
                           >
-                            Cancel Download
-                          </button>
-                        </div>
+                            {fitsInRam ? 'Fits in RAM' : 'May exceed RAM'}
+                          </span>
+                        )}
                       </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          {selectedFile?.quantization && (
-                            <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
-                              {selectedFile.quantization}
-                            </span>
-                          )}
-                          {fitsInRam !== null && (
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                                fitsInRam
-                                  ? 'bg-green-500/15 text-green-400'
-                                  : 'bg-amber-500/15 text-amber-400'
-                              }`}
-                            >
-                              {fitsInRam ? 'Fits in RAM' : 'May exceed RAM'}
-                            </span>
-                          )}
-                        </div>
 
-                        {existingDownloaded ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                              disabled={isBusyLoadingModel}
-                              onClick={() => void onLoadModel(existingDownloaded.path)}
-                            >
-                              {isBusyLoadingModel ? 'Loading...' : 'Load Model'}
-                            </button>
-                            <button
-                              type="button"
-                              className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
-                              onClick={() => setModelToDelete(existingDownloaded)}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        ) : (
+                      {existingDownloaded ? (
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                            disabled={!selectedFile || isDownloading}
-                            onClick={() => void handleDownload()}
+                            disabled={isBusyLoadingModel}
+                            onClick={() => void onLoadModel(existingDownloaded.path)}
                           >
-                            Download{' '}
-                            {selectedFile && selectedFile.sizeBytes > 0
-                              ? formatBytes(selectedFile.sizeBytes)
-                              : ''}
+                            {isBusyLoadingModel ? 'Loading...' : 'Load Model'}
                           </button>
-                        )}
-                      </div>
-                    )}
+                          <button
+                            type="button"
+                            className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+                            onClick={() => setModelToDelete(existingDownloaded)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ) : currentDownload &&
+                        (currentDownload.status === 'downloading' ||
+                          currentDownload.status === 'paused') ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="px-3.5 py-1.5 rounded-lg bg-[#262b36] text-gray-300 text-[13px] font-medium cursor-default"
+                        >
+                          {currentDownload.status === 'paused'
+                            ? `Paused (${currentDownload.percent}%)`
+                            : `Downloading (${currentDownload.percent}%)`}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                          disabled={!selectedFile}
+                          onClick={handleDownload}
+                        >
+                          Download{' '}
+                          {selectedFile && selectedFile.sizeBytes > 0
+                            ? formatBytes(selectedFile.sizeBytes)
+                            : ''}
+                        </button>
+                      )}
+                    </div>
                   </>
                 )}
               </div>

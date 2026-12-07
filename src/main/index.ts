@@ -151,7 +151,12 @@ app.whenReady().then(() => {
         })
 
         if (!event.sender.isDestroyed()) {
-          event.sender.send('llm:done', { aborted: result.aborted })
+          event.sender.send('llm:done', {
+            aborted: result.aborted,
+            tokenCount: result.tokenCount,
+            tokensPerSecond: result.tokensPerSecond,
+            durationSeconds: result.durationSeconds
+          })
         }
         return result
       } catch (error) {
@@ -216,8 +221,12 @@ app.whenReady().then(() => {
     })
   })
 
-  ipcMain.handle('hf:cancel-download', () => {
-    huggingFaceService.cancelDownload()
+  ipcMain.handle('hf:pause-download', (_event, filename: string) => {
+    huggingFaceService.pauseDownload(filename)
+  })
+
+  ipcMain.handle('hf:cancel-download', (_event, filename: string) => {
+    huggingFaceService.cancelDownload(filename)
   })
 
   createWindow()
@@ -239,7 +248,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
-  huggingFaceService.cancelDownload()
+  huggingFaceService.cancelAllDownloads()
   void llmService.dispose()
 })
 

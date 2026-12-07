@@ -14,6 +14,9 @@ export interface SendMessageOptions {
 export interface DonePayload {
   aborted: boolean
   error?: string
+  tokenCount?: number
+  tokensPerSecond?: number
+  durationSeconds?: number
 }
 
 export interface SystemStats {
@@ -69,18 +72,29 @@ export interface DownloadedModelInfo {
   modifiedAt: string
 }
 
+export type DownloadStatus = 'downloading' | 'paused' | 'completed' | 'error'
+
 export interface DownloadProgress {
   filename: string
   downloadedBytes: number
   totalBytes: number
   percent: number
   bytesPerSecond: number
+  status: DownloadStatus
 }
 
 export interface LocalLLMAPI {
   selectModel: () => Promise<string | null>
   loadModel: (path: string, systemPrompt?: string) => Promise<LoadModelResult>
-  sendMessage: (prompt: string, options?: SendMessageOptions) => Promise<{ aborted: boolean }>
+  sendMessage: (
+    prompt: string,
+    options?: SendMessageOptions
+  ) => Promise<{
+    aborted: boolean
+    tokenCount: number
+    tokensPerSecond: number
+    durationSeconds: number
+  }>
   stopGeneration: () => Promise<void>
   resetChat: (systemPrompt?: string) => Promise<void>
   syncChatHistory: (
@@ -96,8 +110,9 @@ export interface LocalLLMAPI {
   getHFModelDetails: (repoId: string) => Promise<HFModelDetails>
   listDownloadedModels: () => Promise<DownloadedModelInfo[]>
   deleteDownloadedModel: (modelPath: string) => Promise<void>
-  downloadHFModel: (url: string, filename: string) => Promise<DownloadedModelInfo>
-  cancelHFDownload: () => Promise<void>
+  downloadHFModel: (url: string, filename: string) => Promise<DownloadedModelInfo | null>
+  pauseHFDownload: (filename: string) => Promise<void>
+  cancelHFDownload: (filename: string) => Promise<void>
   onHFDownloadProgress: (callback: (progress: DownloadProgress) => void) => () => void
 }
 
@@ -150,7 +165,8 @@ const api: LocalLLMAPI = {
   deleteDownloadedModel: (modelPath: string) => ipcRenderer.invoke('hf:delete-model', modelPath),
   downloadHFModel: (url: string, filename: string) =>
     ipcRenderer.invoke('hf:download-model', url, filename),
-  cancelHFDownload: () => ipcRenderer.invoke('hf:cancel-download'),
+  pauseHFDownload: (filename: string) => ipcRenderer.invoke('hf:pause-download', filename),
+  cancelHFDownload: (filename: string) => ipcRenderer.invoke('hf:cancel-download', filename),
   onHFDownloadProgress: (callback: (progress: DownloadProgress) => void) => {
     const listener = (_event: IpcRendererEvent, progress: DownloadProgress): void => {
       callback(progress)
