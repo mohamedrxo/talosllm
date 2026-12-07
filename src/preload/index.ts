@@ -83,6 +83,14 @@ export interface DownloadProgress {
   status: DownloadStatus
 }
 
+export type ChatExportFormat = 'md' | 'txt' | 'pdf'
+
+export interface ExportChatPayload {
+  format: ChatExportFormat
+  title: string
+  messages: Array<{ role: 'user' | 'assistant'; content: string; modelName?: string }>
+}
+
 export interface LocalLLMAPI {
   selectModel: () => Promise<string | null>
   loadModel: (path: string, systemPrompt?: string) => Promise<LoadModelResult>
@@ -114,6 +122,7 @@ export interface LocalLLMAPI {
   pauseHFDownload: (filename: string) => Promise<void>
   cancelHFDownload: (filename: string) => Promise<void>
   onHFDownloadProgress: (callback: (progress: DownloadProgress) => void) => () => void
+  exportChat: (payload: ExportChatPayload) => Promise<{ canceled: boolean; filePath?: string }>
 }
 
 // Custom APIs for renderer
@@ -175,7 +184,8 @@ const api: LocalLLMAPI = {
     return () => {
       ipcRenderer.removeListener('hf:download-progress', listener)
     }
-  }
+  },
+  exportChat: (payload: ExportChatPayload) => ipcRenderer.invoke('chat:export', payload)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

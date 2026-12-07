@@ -4,6 +4,7 @@ import { ResourceGraph } from './components/ResourceGraph'
 import { ChatMessageContent } from './components/ChatMessageContent'
 import { DownloadManager, type DownloadItem } from './components/DownloadManager'
 import { ModelSelectorModal } from './components/ModelSelectorModal'
+import { ChatContextMenu, type ContextMenuTarget } from './components/ChatContextMenu'
 
 type SystemStats = Awaited<ReturnType<typeof window.api.getSystemStats>>
 type DownloadedModelInfo = Awaited<ReturnType<typeof window.api.listDownloadedModels>>[number]
@@ -12,6 +13,7 @@ type ActiveView = 'chat' | 'library' | 'search'
 const DEFAULT_TEMPERATURE = 0.7
 const DEFAULT_SYSTEM_PROMPT = 'You are a helpful, concise AI assistant.'
 const CHATS_STORAGE_KEY = 'talosllm-chats-v1'
+const FOLDERS_STORAGE_KEY = 'talosllm-folders-v1'
 
 interface ChatMessage {
   id: string
@@ -27,15 +29,39 @@ interface ChatThread {
   title: string
   messages: ChatMessage[]
   updatedAt: number
+  folderId?: string
 }
 
-function createEmptyChat(): ChatThread {
+interface ChatFolder {
+  id: string
+  name: string
+  isCollapsed?: boolean
+  createdAt: number
+}
+
+function createEmptyChat(folderId?: string): ChatThread {
   return {
     id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title: 'New Chat',
     messages: [],
-    updatedAt: Date.now()
+    updatedAt: Date.now(),
+    ...(folderId ? { folderId } : {})
   }
+}
+
+function loadInitialFolders(): ChatFolder[] {
+  try {
+    const raw = localStorage.getItem(FOLDERS_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as ChatFolder[]
+      if (Array.isArray(parsed)) {
+        return parsed
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return []
 }
 
 function loadInitialChats(): ChatThread[] {
@@ -64,8 +90,24 @@ function App(): React.JSX.Element {
   const [sidebarWidth, setSidebarWidth] = useState(235)
 
   const [chats, setChats] = useState<ChatThread[]>(loadInitialChats)
+  const [folders, setFolders] = useState<ChatFolder[]>(loadInitialFolders)
   const [activeChatId, setActiveChatId] = useState<string>(() => chats[0].id)
   const [chatSearch, setChatSearch] = useState('')
+  const [contextMenu, setContextMenu] = useState<{
+    target: ContextMenuTarget
+    position: { x: number; y: number }
+  } | null>(null)
+  const [editingItem, setEditingItem] = useState<{
+    type: 'chat' | 'folder'
+    id: string
+  } | null>(null)
+  const [editingValue, setEditingValue] = useState('')
+  const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
+    type: 'chat' | 'folder'
+    id: string
+    title: string
+  } | null>(null)
+  const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
 
   const [modelName, setModelName] = useState<string | null>(null)
   const [isLoadingModel, setIsLoadingModel] = useState(false)
@@ -103,7 +145,7 @@ function App(): React.JSX.Element {
     activeChatIdRef.current = activeChat.id
   }, [activeChat.id])
 
-  // Persist chats to localStorage
+  // Persist chats and folders to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(CHATS_STORAGE_KEY, JSON.stringify(chats))
@@ -111,6 +153,14 @@ function App(): React.JSX.Element {
       // Ignore storage quota errors
     }
   }, [chats])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(folders))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [folders])
 
   useEffect(() => {
     const removeTokenListener = window.api.onToken((token) => {
@@ -479,7 +529,7 @@ function App(): React.JSX.Element {
     }
   }
 
-  const handleNewChat = async (): Promise<void> => {
+  const handleNewChat = async (folderId?: string): Promise<void> => {
     if (isLoadingModel) return
     setError(null)
     try {
@@ -488,23 +538,117 @@ function App(): React.JSX.Element {
         setIsGenerating(false)
       }
 
-      // If active chat is already empty, just ensure LLM session is reset
-      if (activeChat && activeChat.messages.length === 0) {
+      // If active chat is already empty and in the same folder, just ensure LLM session is reset
+      if (activeChat && activeChat.messages.length === 0 && activeChat.folderId === folderId) {
         await window.api.resetChat(DEFAULT_SYSTEM_PROMPT)
         setActiveView('chat')
         return
       }
 
-      const fresh = createEmptyChat()
+      const fresh = createEmptyChat(folderId)
       setChats((prev) => [fresh, ...prev])
       setActiveChatId(fresh.id)
       activeChatIdRef.current = fresh.id
       setShowScrollToBottom(false)
+      if (folderId) {
+        setFolders((prev) =>
+          prev.map((f) => (f.id === folderId ? { ...f, isCollapsed: false } : f))
+        )
+      }
       await window.api.resetChat(DEFAULT_SYSTEM_PROMPT)
       setActiveView('chat')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start new chat.')
     }
+  }
+
+  const handleCreateFolder = (): void => {
+    const folder: ChatFolder = {
+      id: `folder-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: 'New Folder',
+      isCollapsed: false,
+      createdAt: Date.now()
+    }
+    setFolders((prev) => [folder, ...prev])
+    setEditingItem({ type: 'folder', id: folder.id })
+    setEditingValue(folder.name)
+  }
+
+  const handleToggleFolderCollapse = (folderId: string): void => {
+    setFolders((prev) =>
+      prev.map((f) => (f.id === folderId ? { ...f, isCollapsed: !f.isCollapsed } : f))
+    )
+  }
+
+  const handleCommitRename = (): void => {
+    if (!editingItem) return
+    const trimmed = editingValue.trim()
+    if (trimmed) {
+      if (editingItem.type === 'chat') {
+        setChats((prev) =>
+          prev.map((c) => (c.id === editingItem.id ? { ...c, title: trimmed } : c))
+        )
+      } else {
+        setFolders((prev) =>
+          prev.map((f) => (f.id === editingItem.id ? { ...f, name: trimmed } : f))
+        )
+      }
+    }
+    setEditingItem(null)
+    setEditingValue('')
+  }
+
+  const handleDuplicateChat = (chatId: string): void => {
+    const source = chats.find((c) => c.id === chatId)
+    if (!source) return
+    const copy: ChatThread = {
+      id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title: `${source.title} (Copy)`,
+      messages: source.messages.map((m, idx) => ({ ...m, id: `${Date.now()}-${idx}` })),
+      updatedAt: Date.now(),
+      ...(source.folderId ? { folderId: source.folderId } : {})
+    }
+    setChats((prev) => [copy, ...prev])
+  }
+
+  const handleMoveChatToFolder = (chatId: string, folderId: string | undefined): void => {
+    setChats((prev) =>
+      prev.map((c) => (c.id === chatId ? { ...c, folderId } : c))
+    )
+    if (folderId) {
+      setFolders((prev) =>
+        prev.map((f) => (f.id === folderId ? { ...f, isCollapsed: false } : f))
+      )
+    }
+  }
+
+  const handleExportChat = async (
+    chatId: string,
+    format: 'md' | 'txt' | 'pdf'
+  ): Promise<void> => {
+    const target = chats.find((c) => c.id === chatId)
+    if (!target) return
+    setError(null)
+    try {
+      await window.api.exportChat({
+        format,
+        title: target.title,
+        messages: target.messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+          modelName: m.modelName
+        }))
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export chat.')
+    }
+  }
+
+  const handleDeleteFolder = (folderId: string): void => {
+    setFolders((prev) => prev.filter((f) => f.id !== folderId))
+    setChats((prev) =>
+      prev.map((c) => (c.folderId === folderId ? { ...c, folderId: undefined } : c))
+    )
   }
 
   const handleSelectChat = async (chat: ChatThread): Promise<void> => {
@@ -697,18 +841,33 @@ function App(): React.JSX.Element {
           <div className="flex-1 min-h-0 flex flex-col gap-2 pt-3 border-t border-[#262b36]">
             <div className="flex items-center justify-between px-1">
               <span className="text-[12px] font-semibold text-gray-300">Chats</span>
-              <button
-                type="button"
-                className="inline-flex items-center justify-center p-1 rounded-md text-gray-400 hover:bg-[#212631] hover:text-gray-100 cursor-pointer transition-colors"
-                onClick={() => void handleNewChat()}
-                title="New Chat"
-                aria-label="New Chat"
-              >
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                </svg>
-              </button>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center p-1 rounded-md text-gray-400 hover:bg-[#212631] hover:text-gray-100 cursor-pointer transition-colors"
+                  onClick={handleCreateFolder}
+                  title="New Folder"
+                  aria-label="New Folder"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                    <line x1="12" y1="10" x2="12" y2="16" />
+                    <line x1="9" y1="13" x2="15" y2="13" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center p-1 rounded-md text-gray-400 hover:bg-[#212631] hover:text-gray-100 cursor-pointer transition-colors"
+                  onClick={() => void handleNewChat()}
+                  title="New Chat"
+                  aria-label="New Chat"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <div className="relative flex items-center">
@@ -733,50 +892,256 @@ function App(): React.JSX.Element {
               />
             </div>
 
-            <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-0.5">
-              {filteredChats.length === 0 ? (
-                <div className="py-3 text-center text-xs text-gray-500">No matching chats</div>
-              ) : (
-                filteredChats.map((chat) => {
+            <div
+              className="flex-1 overflow-y-auto flex flex-col gap-1 pr-0.5"
+              onDragOver={(e) => {
+                e.preventDefault()
+                setDragOverFolderId('root')
+              }}
+              onDragLeave={() => setDragOverFolderId((prev) => (prev === 'root' ? null : prev))}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragOverFolderId(null)
+                const chatId = e.dataTransfer.getData('text/chat-id')
+                if (chatId) {
+                  handleMoveChatToFolder(chatId, undefined)
+                }
+              }}
+            >
+              {(() => {
+                const renderChatRow = (chat: ChatThread, nested = false): React.JSX.Element => {
                   const isActive = chat.id === activeChat?.id
+                  const isEditing = editingItem?.type === 'chat' && editingItem.id === chat.id
+
                   return (
                     <div
                       key={chat.id}
-                      className={`group flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg text-[12.5px] cursor-pointer transition-colors ${
+                      draggable={!isEditing}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/chat-id', chat.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      className={`group flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-colors ${
+                        nested ? 'ml-3.5' : ''
+                      } ${
                         isActive
                           ? 'bg-[#3b49df] text-white font-medium'
                           : 'text-gray-300 hover:bg-[#212631]'
                       }`}
-                      onClick={() => void handleSelectChat(chat)}
+                      onClick={() => {
+                        if (!isEditing) void handleSelectChat(chat)
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault()
+                        setContextMenu({
+                          target: { type: 'chat', chatId: chat.id, currentFolderId: chat.folderId },
+                          position: { x: e.clientX, y: e.clientY }
+                        })
+                      }}
                       title={chat.title}
                     >
-                      <span className="truncate flex-1">{chat.title}</span>
-                      <button
-                        type="button"
-                        className={`shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
-                          isActive
-                            ? 'text-blue-100 hover:text-white hover:bg-white/15'
-                            : 'text-gray-400 hover:text-red-400 hover:bg-red-500/15'
-                        }`}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          void handleDeleteChat(chat.id)
-                        }}
-                        title="Delete chat"
-                        aria-label="Delete chat"
-                      >
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="3 6 5 6 21 6" />
-                          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                          <path d="M10 11v6" />
-                          <path d="M14 11v6" />
-                          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                        </svg>
-                      </button>
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingValue}
+                          onChange={(e) => setEditingValue(e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={handleCommitRename}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleCommitRename()
+                            if (e.key === 'Escape') {
+                              setEditingItem(null)
+                              setEditingValue('')
+                            }
+                          }}
+                          className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[#14161b] border border-blue-500 text-white text-[12.5px] outline-none"
+                        />
+                      ) : (
+                        <>
+                          <span className="truncate flex-1">{chat.title}</span>
+                          <button
+                            type="button"
+                            className={`shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
+                              isActive
+                                ? 'text-blue-100 hover:text-white hover:bg-white/15'
+                                : 'text-gray-400 hover:text-gray-100 hover:bg-[#2b303d]'
+                            }`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              const rect = e.currentTarget.getBoundingClientRect()
+                              setContextMenu({
+                                target: {
+                                  type: 'chat',
+                                  chatId: chat.id,
+                                  currentFolderId: chat.folderId
+                                },
+                                position: { x: rect.right + 4, y: rect.top }
+                              })
+                            }}
+                            title="Chat options"
+                            aria-label="Chat options"
+                          >
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                              <circle cx="5" cy="12" r="1.8" />
+                              <circle cx="12" cy="12" r="1.8" />
+                              <circle cx="19" cy="12" r="1.8" />
+                            </svg>
+                          </button>
+                        </>
+                      )}
                     </div>
                   )
-                })
-              )}
+                }
+
+                const rootChats = filteredChats.filter(
+                  (c) => !c.folderId || !folders.some((f) => f.id === c.folderId)
+                )
+
+                if (filteredChats.length === 0 && folders.length === 0) {
+                  return <div className="py-3 text-center text-xs text-gray-500">No matching chats</div>
+                }
+
+                return (
+                  <>
+                    {folders.map((folder) => {
+                      const folderChats = filteredChats.filter((c) => c.folderId === folder.id)
+                      if (chatSearch.trim() && folderChats.length === 0) return null
+                      const isEditingFolder =
+                        editingItem?.type === 'folder' && editingItem.id === folder.id
+                      const isDragTarget = dragOverFolderId === folder.id
+
+                      return (
+                        <div
+                          key={folder.id}
+                          className={`flex flex-col gap-0.5 rounded-lg transition-colors ${
+                            isDragTarget ? 'bg-blue-500/15 ring-1 ring-blue-500/50' : ''
+                          }`}
+                          onDragOver={(e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            setDragOverFolderId(folder.id)
+                          }}
+                          onDragLeave={(e) => {
+                            e.stopPropagation()
+                            setDragOverFolderId((prev) => (prev === folder.id ? null : prev))
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            setDragOverFolderId(null)
+                            const chatId = e.dataTransfer.getData('text/chat-id')
+                            if (chatId) {
+                              handleMoveChatToFolder(chatId, folder.id)
+                            }
+                          }}
+                        >
+                          <div
+                            className="group flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-[12.5px] text-gray-300 hover:bg-[#212631] cursor-pointer transition-colors"
+                            onClick={() => {
+                              if (!isEditingFolder) handleToggleFolderCollapse(folder.id)
+                            }}
+                            onContextMenu={(e) => {
+                              e.preventDefault()
+                              setContextMenu({
+                                target: { type: 'folder', folderId: folder.id },
+                                position: { x: e.clientX, y: e.clientY }
+                              })
+                            }}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="12"
+                                height="12"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.2"
+                                className={`shrink-0 text-gray-500 transition-transform ${
+                                  folder.isCollapsed ? '' : 'rotate-90'
+                                }`}
+                              >
+                                <polyline points="9 18 15 12 9 6" />
+                              </svg>
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                className="shrink-0 text-amber-400/85"
+                              >
+                                <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                              </svg>
+                              {isEditingFolder ? (
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingValue}
+                                  onChange={(e) => setEditingValue(e.target.value)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onBlur={handleCommitRename}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleCommitRename()
+                                    if (e.key === 'Escape') {
+                                      setEditingItem(null)
+                                      setEditingValue('')
+                                    }
+                                  }}
+                                  className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[#14161b] border border-blue-500 text-white text-[12.5px] outline-none"
+                                />
+                              ) : (
+                                <span className="truncate font-medium">{folder.name}</span>
+                              )}
+                            </div>
+
+                            {!isEditingFolder && (
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                <span className="text-[10px] text-gray-500 mr-0.5 group-hover:hidden">
+                                  {folderChats.length}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="hidden group-hover:inline-flex p-0.5 rounded text-gray-400 hover:text-gray-100 hover:bg-[#2b303d] cursor-pointer"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    const rect = e.currentTarget.getBoundingClientRect()
+                                    setContextMenu({
+                                      target: { type: 'folder', folderId: folder.id },
+                                      position: { x: rect.right + 4, y: rect.top }
+                                    })
+                                  }}
+                                  title="Folder options"
+                                  aria-label="Folder options"
+                                >
+                                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                    <circle cx="5" cy="12" r="1.8" />
+                                    <circle cx="12" cy="12" r="1.8" />
+                                    <circle cx="19" cy="12" r="1.8" />
+                                  </svg>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {!folder.isCollapsed && folderChats.length > 0 && (
+                            <div className="flex flex-col gap-0.5">
+                              {folderChats.map((chat) => renderChatRow(chat, true))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+
+                    {rootChats.map((chat) => renderChatRow(chat, false))}
+
+                    {filteredChats.length === 0 && (
+                      <div className="py-3 text-center text-xs text-gray-500">No matching chats</div>
+                    )}
+                  </>
+                )
+              })()}
             </div>
           </div>
         )}
@@ -1154,6 +1519,99 @@ function App(): React.JSX.Element {
           void handleSelectModel()
         }}
       />
+
+      <ChatContextMenu
+        target={contextMenu?.target ?? null}
+        position={contextMenu?.position ?? { x: 0, y: 0 }}
+        folders={folders.map((f) => ({ id: f.id, name: f.name }))}
+        onClose={() => setContextMenu(null)}
+        onRename={(target) => {
+          if (target.type === 'chat') {
+            const c = chats.find((item) => item.id === target.chatId)
+            if (c) {
+              setEditingItem({ type: 'chat', id: c.id })
+              setEditingValue(c.title)
+            }
+          } else {
+            const f = folders.find((item) => item.id === target.folderId)
+            if (f) {
+              setEditingItem({ type: 'folder', id: f.id })
+              setEditingValue(f.name)
+            }
+          }
+        }}
+        onDuplicateChat={handleDuplicateChat}
+        onMoveChatToFolder={handleMoveChatToFolder}
+        onExportChat={(chatId, format) => void handleExportChat(chatId, format)}
+        onNewChatInFolder={(folderId) => void handleNewChat(folderId)}
+        onRequestDelete={(target) => {
+          if (target.type === 'chat') {
+            const c = chats.find((item) => item.id === target.chatId)
+            if (c) {
+              setDeleteConfirmTarget({ type: 'chat', id: c.id, title: c.title })
+            }
+          } else {
+            const f = folders.find((item) => item.id === target.folderId)
+            if (f) {
+              setDeleteConfirmTarget({ type: 'folder', id: f.id, title: f.name })
+            }
+          }
+        }}
+      />
+
+      {deleteConfirmTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px]"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDeleteConfirmTarget(null)
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm delete"
+        >
+          <div className="w-[400px] max-w-[92vw] rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl p-5 flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <h3 className="m-0 text-[15px] font-semibold text-gray-100">
+                Delete {deleteConfirmTarget.type === 'folder' ? 'Folder' : 'Chat'}
+              </h3>
+              <p className="m-0 text-[13px] text-gray-400 leading-relaxed">
+                Are you sure you want to delete{' '}
+                <span className="text-gray-200 font-medium">
+                  &ldquo;{deleteConfirmTarget.title}&rdquo;
+                </span>
+                ?
+                {deleteConfirmTarget.type === 'folder'
+                  ? ' Chats inside this folder will be moved out to the main list.'
+                  : ' This action cannot be undone.'}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmTarget(null)}
+                className="px-3.5 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = deleteConfirmTarget
+                  setDeleteConfirmTarget(null)
+                  if (target.type === 'chat') {
+                    void handleDeleteChat(target.id)
+                  } else {
+                    handleDeleteFolder(target.id)
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-[13px] font-medium cursor-pointer hover:bg-red-700 transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

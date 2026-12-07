@@ -1,5 +1,6 @@
 import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { join } from 'path'
+import { writeFileSync } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { llmService, type SendMessageOptions } from './llm'
@@ -228,6 +229,94 @@ app.whenReady().then(() => {
   ipcMain.handle('hf:cancel-download', (_event, filename: string) => {
     huggingFaceService.cancelDownload(filename)
   })
+
+  ipcMain.handle(
+    'chat:export',
+    async (
+      event,
+      payload: {
+        format: 'md' | 'txt' | 'pdf'
+        title: string
+        messages: Array<{ role: 'user' | 'assistant'; content: string; modelName?: string }>
+      }
+    ) => {
+      const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow
+      if (!win) return { canceled: true }
+
+      const safeTitle =
+        payload.title
+          .replace(/[^a-z0-9-_ ]/gi, '_')
+          .trim()
+          .slice(0, 60) || 'chat'
+
+      const ext = payload.format
+      const filterName =
+        ext === 'md' ? 'Markdown' : ext === 'txt' ? 'Text File' : 'PDF Document'
+
+      const result = await dialog.showSaveDialog(win, {
+        title: `Export Chat as ${filterName}`,
+        defaultPath: `${safeTitle}.${ext}`,
+        filters: [{ name: filterName, extensions: [ext] }]
+      })
+
+      if (result.canceled || !result.filePath) {
+        return { canceled: true }
+      }
+
+      if (ext === 'md') {
+        const lines = [`# ${payload.title}`, '']
+        for (const m of payload.messages) {
+          const speaker =
+            m.role === 'user' ? 'User' : (m.modelName?.replace(/\.gguf$/i, '') ?? 'Assistant')
+          lines.push(`### ${speaker}`, '', m.content.trim(), '')
+        }
+        writeFileSync(result.filePath, lines.join('\n'), 'utf-8')
+      } else if (ext === 'txt') {
+        const lines = payload.messages.map((m) => {
+          const speaker = m.role === 'user' ? 'User' : 'Assistant'
+          return `${speaker}:\n${m.content.trim()}`
+        })
+        writeFileSync(result.filePath, lines.join('\n\n---\n\n'), 'utf-8')
+      } else {
+        const escapeHtml = (str: string): string =>
+          str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+
+        const bodyHtml = payload.messages
+          .map((m) => {
+            const speaker =
+              m.role === 'user'
+                ? 'User'
+                : escapeHtml(m.modelName?.replace(/\.gguf$/i, '') ?? 'Assistant')
+            return `<div class="msg ${m.role}"><div class="role">${speaker}</div><pre>${escapeHtml(m.content.trim())}</pre></div>`
+          })
+          .join('')
+
+        const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+          body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:32px;color:#111;line-height:1.5}
+          h1{font-size:20px;margin:0 0 20px;border-bottom:1px solid #ddd;padding-bottom:8px}
+          .msg{margin-bottom:16px;padding:12px 14px;border-radius:8px;background:#f7f8fa}
+          .msg.user{background:#eef2ff}
+          .role{font-size:12px;font-weight:700;color:#444;margin-bottom:6px}
+          pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0;font-size:13px}
+        </style></head><body><h1>${escapeHtml(payload.title)}</h1>${bodyHtml}</body></html>`
+
+        const pdfWin = new BrowserWindow({ show: false })
+        try {
+          await pdfWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+          const pdfBuffer = await pdfWin.webContents.printToPDF({ printBackground: true })
+          writeFileSync(result.filePath, pdfBuffer)
+        } finally {
+          pdfWin.close()
+        }
+      }
+
+      return { canceled: false, filePath: result.filePath }
+    }
+  )
 
   createWindow()
 
