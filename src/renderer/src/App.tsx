@@ -72,11 +72,13 @@ function App(): React.JSX.Element {
   const [libraryModels, setLibraryModels] = useState<DownloadedModelInfo[]>([])
   const [error, setError] = useState<string | null>(null)
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null)
   const [cpuHistory, setCpuHistory] = useState<number[]>([])
   const [ramHistory, setRamHistory] = useState<number[]>([])
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null)
+  const messagesContainerRef = useRef<HTMLElement | null>(null)
+  const shouldAutoScrollRef = useRef(true)
   const modelMenuRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const activeChat = chats.find((c) => c.id === activeChatId) ?? chats[0]
@@ -140,8 +142,16 @@ function App(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: isGenerating ? 'auto' : 'smooth' })
-  }, [messages, isGenerating])
+    shouldAutoScrollRef.current = true
+  }, [activeChat.id])
+
+  useEffect(() => {
+    if (!shouldAutoScrollRef.current) return
+    const el = messagesContainerRef.current
+    if (el) {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [messages, isGenerating, activeChat.id])
 
   useEffect(() => {
     let active = true
@@ -235,6 +245,8 @@ function App(): React.JSX.Element {
 
     setError(null)
     setInput('')
+    shouldAutoScrollRef.current = true
+    setShowScrollToBottom(false)
 
     const userMsg: ChatMessage = {
       id: `${Date.now()}-user`,
@@ -304,6 +316,7 @@ function App(): React.JSX.Element {
       setChats((prev) => [fresh, ...prev])
       setActiveChatId(fresh.id)
       activeChatIdRef.current = fresh.id
+      setShowScrollToBottom(false)
       await window.api.resetChat(DEFAULT_SYSTEM_PROMPT)
       setActiveView('chat')
     } catch (err) {
@@ -321,6 +334,7 @@ function App(): React.JSX.Element {
       }
       setActiveChatId(chat.id)
       activeChatIdRef.current = chat.id
+      setShowScrollToBottom(false)
       await window.api.syncChatHistory(chat.messages, DEFAULT_SYSTEM_PROMPT)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to switch chat.')
@@ -346,6 +360,7 @@ function App(): React.JSX.Element {
 
     setChats(remaining)
     if (chatId === activeChatId) {
+      setShowScrollToBottom(false)
       if (isGenerating) {
         await window.api.stopGeneration()
         setIsGenerating(false)
@@ -770,7 +785,18 @@ function App(): React.JSX.Element {
               </div>
             )}
 
-            <main className="flex-1 overflow-y-auto px-6 py-6 select-text">
+            <main
+              ref={messagesContainerRef}
+              onScroll={() => {
+                const el = messagesContainerRef.current
+                if (!el) return
+                const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+                const isAtBottom = distanceFromBottom <= 80
+                shouldAutoScrollRef.current = isAtBottom
+                setShowScrollToBottom(!isAtBottom)
+              }}
+              className="flex-1 overflow-y-auto px-6 py-6 select-text"
+            >
               {messages.length === 0 ? (
                 <div className="h-full flex items-center justify-center">
                   <div className="max-w-md text-center text-gray-400 flex flex-col gap-2.5">
@@ -863,10 +889,44 @@ function App(): React.JSX.Element {
                       </div>
                     )
                   })}
-                  <div ref={messagesEndRef} />
                 </div>
               )}
             </main>
+
+            {showScrollToBottom && messages.length > 0 && (
+              <div className="flex justify-center pointer-events-none -mt-10 mb-2 z-10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    shouldAutoScrollRef.current = true
+                    setShowScrollToBottom(false)
+                    const el = messagesContainerRef.current
+                    if (el) {
+                      el.scrollTo({
+                        top: el.scrollHeight,
+                        behavior: isGenerating ? 'auto' : 'smooth'
+                      })
+                    }
+                  }}
+                  className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#212631]/95 border border-[#363d4d] text-gray-200 text-xs font-medium shadow-lg hover:bg-[#2a303e] hover:text-white cursor-pointer transition-colors"
+                  aria-label="Scroll to bottom"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                  <span>Scroll to bottom</span>
+                </button>
+              </div>
+            )}
 
             <footer className="px-6 pb-4 pt-2 shrink-0">
               <div className="w-full max-w-5xl mx-auto rounded-2xl border border-[#2f333d] bg-[#1a1d24] focus-within:border-[#474e5e] transition-colors flex flex-col">
