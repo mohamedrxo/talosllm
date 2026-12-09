@@ -1,14 +1,30 @@
 @import 'tailwindcss';
 
+:root {
+  --bg-chassis: #0f1114;
+  --bg-panel: #15181d;
+  --bg-elevated: #1c2027;
+  --bg-hover: #222730;
+  --border-hairline: #272c35;
+  --border-strong: #363d49;
+  --text-primary: #eceef2;
+  --text-secondary: #b4bcc8;
+  --text-muted: #7d8694;
+  --accent-signal: #9333ea;
+  --accent-signal-hover: #a855f7;
+  --accent-signal-soft: rgba(147, 51, 234, 0.16);
+  --accent-telemetry: #5ba4cf;
+}
+
 @layer base {
   * {
     scrollbar-width: thin;
-    scrollbar-color: #363942 #181a20;
+    scrollbar-color: #2e3440 transparent;
   }
 
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   *::-webkit-scrollbar-track {
@@ -16,14 +32,14 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #32353e;
+    background-color: #2e3440;
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #454956;
+    background-color: #424a59;
   }
 
   *::-webkit-scrollbar-corner {
@@ -39,16 +55,103 @@
     padding: 0;
     overflow: hidden;
     color-scheme: dark;
-    background-color: #16181d;
-    color: #e6e8ee;
+    background-color: var(--bg-chassis);
+    color: var(--text-primary);
+    font-family: 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-signal);
+    outline-offset: 2px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Chat markdown typography */
+.chat-markdown p {
+  @apply mb-3 leading-[1.7];
+}
+
+.chat-markdown p:last-child {
+  @apply mb-0;
+}
+
+.chat-markdown h1,
+.chat-markdown h2,
+.chat-markdown h3,
+.chat-markdown h4 {
+  @apply mt-5 mb-2 font-semibold text-[#eceef2] tracking-[-0.01em] leading-snug;
+}
+
+.chat-markdown h1:first-child,
+.chat-markdown h2:first-child,
+.chat-markdown h3:first-child {
+  @apply mt-0;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  @apply mb-3 pl-5;
+}
+
+.chat-markdown ul {
+  @apply list-disc;
+}
+
+.chat-markdown ol {
+  @apply list-decimal;
+}
+
+.chat-markdown li {
+  @apply my-1;
+}
+
+.chat-markdown code:not(pre code) {
+  @apply px-1.5 py-0.5 rounded bg-[#1c2027] border border-[#272c35] text-[#eceef2] font-mono text-[12.5px];
+}
+
+.chat-markdown blockquote {
+  @apply my-3 pl-3.5 py-1 border-l-2 border-[#3e4656] text-[#b4bcc8];
+}
+
+.chat-markdown table {
+  @apply w-full border-collapse my-3 text-[13px];
+}
+
+.chat-markdown th,
+.chat-markdown td {
+  @apply border border-[#272c35] px-3 py-1.5 text-left;
+}
+
+.chat-markdown th {
+  @apply bg-[#15181d] text-[#eceef2] font-semibold;
+}
+
+/* README markdown in Model Search */
 .readme-markdown h1,
 .readme-markdown h2,
 .readme-markdown h3,
 .readme-markdown h4 {
-  @apply mt-4 mb-2 font-semibold text-gray-100 leading-snug;
+  @apply mt-4 mb-2 font-semibold text-[#eceef2] tracking-[-0.01em] leading-snug;
 }
 
 .readme-markdown h1:first-child,
@@ -58,7 +161,7 @@
 }
 
 .readme-markdown h1 {
-  @apply text-lg border-b border-[#262b36] pb-1.5;
+  @apply text-lg border-b border-[#272c35] pb-1.5;
 }
 
 .readme-markdown h2 {
@@ -70,7 +173,7 @@
 }
 
 .readme-markdown p {
-  @apply mb-2.5;
+  @apply mb-2.5 leading-relaxed;
 }
 
 .readme-markdown ul,
@@ -87,15 +190,15 @@
 }
 
 .readme-markdown a {
-  @apply text-blue-400 no-underline hover:underline;
+  @apply text-[#5ba4cf] no-underline hover:underline;
 }
 
 .readme-markdown code {
-  @apply px-1.5 py-0.5 rounded bg-[#1e232d] text-gray-200 font-mono text-xs;
+  @apply px-1.5 py-0.5 rounded bg-[#1c2027] text-[#eceef2] font-mono text-xs;
 }
 
 .readme-markdown pre {
-  @apply my-2.5 p-3 rounded-lg bg-[#0b0d11] border border-[#262b36] overflow-x-auto;
+  @apply my-2.5 p-3 rounded-lg bg-[#0b0d10] border border-[#272c35] overflow-x-auto;
 }
 
 .readme-markdown pre code {
@@ -103,7 +206,7 @@
 }
 
 .readme-markdown blockquote {
-  @apply my-2.5 px-3 py-1.5 border-l-3 border-blue-500 bg-blue-500/10 text-slate-300;
+  @apply my-2.5 px-3 py-1.5 border-l-2 border-[#3e4656] bg-[#1c2027]/50 text-[#b4bcc8];
 }
 
 .readme-markdown table {
@@ -112,11 +215,11 @@
 
 .readme-markdown th,
 .readme-markdown td {
-  @apply border border-[#262b36] px-2.5 py-1.5 text-left;
+  @apply border border-[#272c35] px-2.5 py-1.5 text-left;
 }
 
 .readme-markdown th {
-  @apply bg-[#181b22] text-gray-100 font-semibold;
+  @apply bg-[#15181d] text-[#eceef2] font-semibold;
 }
 
 .readme-markdown img {

@@ -77,11 +77,20 @@ class LocalLLMService {
     }
 
     const normalizedPrompt = options.systemPrompt?.trim() || undefined
-    // If no user turns have happened yet and systemPrompt changed, recreate the session cleanly.
+    // If systemPrompt changed, update the session cleanly (recreate if no user turns yet, or rewrite system item).
     const history = this.session.getChatHistory()
     const hasUserMessages = history.some((item) => item.type === 'user')
-    if (!hasUserMessages && normalizedPrompt !== this.currentSystemPrompt) {
-      await this.recreateSession(normalizedPrompt)
+    if (normalizedPrompt !== this.currentSystemPrompt) {
+      if (!hasUserMessages) {
+        await this.recreateSession(normalizedPrompt)
+      } else {
+        const withoutSystem = history.filter((item) => item.type !== 'system')
+        const updatedHistory: ChatHistoryItem[] = normalizedPrompt
+          ? [{ type: 'system', text: normalizedPrompt }, ...withoutSystem]
+          : withoutSystem
+        this.session.setChatHistory(updatedHistory)
+        this.currentSystemPrompt = normalizedPrompt
+      }
     }
 
     this.generating = true
@@ -122,7 +131,9 @@ class LocalLLMService {
       const durationSeconds =
         firstTokenAt !== null ? Math.max(0.001, (performance.now() - firstTokenAt) / 1000) : 0
       const tokensPerSecond =
-        durationSeconds > 0 && tokenCount > 0 ? Number((tokenCount / durationSeconds).toFixed(1)) : 0
+        durationSeconds > 0 && tokenCount > 0
+          ? Number((tokenCount / durationSeconds).toFixed(1))
+          : 0
 
       return {
         aborted: signal.aborted,
@@ -241,4 +252,3 @@ class LocalLLMService {
 }
 
 export const llmService = new LocalLLMService()
-

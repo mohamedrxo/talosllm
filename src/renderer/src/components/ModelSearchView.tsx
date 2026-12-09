@@ -342,14 +342,16 @@ export function ModelSearchView({
 
   if (mode === 'library') {
     return (
-      <div className="flex flex-col h-full w-full bg-[#181b22]">
-        <header className="flex items-center justify-between gap-3 px-4 py-3 bg-[#181b22] border-b border-[#262b36] shrink-0">
-          <span className="text-sm font-semibold text-gray-100 truncate">My Models</span>
+      <div className="flex flex-col h-full w-full bg-[#0f1114]">
+        <header className="flex items-center justify-between gap-3 px-5 py-2.5 bg-[#15181d] border-b border-[#272c35] shrink-0">
+          <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#eceef2] truncate">
+            My Models
+          </span>
 
           <div className="flex items-center gap-2.5">
             <div className="relative flex items-center w-64">
               <svg
-                className="absolute left-2.5 text-gray-500 pointer-events-none"
+                className="absolute left-2.5 text-[#7d8694] pointer-events-none"
                 viewBox="0 0 24 24"
                 width="14"
                 height="14"
@@ -363,16 +365,16 @@ export function ModelSearchView({
               <input
                 ref={libraryFilterRef}
                 type="text"
-                className="w-full py-1.5 pr-3 pl-8 rounded-lg border border-[#2e323b] bg-[#1f2229] text-[#e6e8ee] text-xs outline-none focus:border-blue-500 placeholder:text-gray-500 transition-colors"
+                className="w-full py-1.5 pr-3 pl-8 rounded-lg border border-[#272c35] bg-[#0f1114] text-[#eceef2] text-xs outline-none focus:border-[#3e4656] placeholder:text-[#68717f] transition-colors"
                 value={libraryFilter}
                 onChange={(e) => setLibraryFilter(e.target.value)}
-                placeholder="Filter models... (Ctrl + F)"
+                placeholder="Filter models... (Ctrl+F)"
               />
             </div>
 
             <button
               type="button"
-              className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-xs font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] disabled:opacity-45 disabled:cursor-not-allowed transition-colors shrink-0"
               onClick={() => void onSelectLocalFile()}
               disabled={isBusyLoadingModel}
             >
@@ -408,12 +410,12 @@ export function ModelSearchView({
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-[12.5px]">
-              <thead className="sticky top-0 bg-[#181b22] border-b border-[#262b36] text-[11.5px] font-medium text-gray-400 z-10">
+              <thead className="sticky top-0 bg-[#15181d] border-b border-[#272c35] text-[11.5px] font-medium text-[#7d8694] z-10">
                 <tr>
-                  <th className="py-2.5 pl-4 pr-3 font-medium">Name</th>
+                  <th className="py-2.5 pl-5 pr-3 font-medium">Name</th>
                   <th className="py-2.5 px-3 font-medium">Quantization</th>
                   <th className="py-2.5 px-3 font-medium">Size</th>
-                  <th className="py-2.5 pl-3 pr-4 font-medium text-right">Actions</th>
+                  <th className="py-2.5 pl-3 pr-5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -424,33 +426,33 @@ export function ModelSearchView({
                       key={model.path}
                       onClick={() => setSelectedLibraryPath(model.path)}
                       onDoubleClick={() => void onLoadModel(model.path)}
-                      className={`border-b border-[#222631] cursor-pointer transition-colors ${
-                        isSelected ? 'bg-[#323980]/75 text-white' : 'text-gray-200 hover:bg-[#20242d]'
+                      className={`border-b border-[#1d2128] cursor-pointer transition-colors ${
+                        isSelected ? 'bg-[#1c2027] text-[#eceef2]' : 'text-[#b4bcc8] hover:bg-[#15181d]'
                       }`}
                     >
-                      <td className="py-2.5 pl-4 pr-3 max-w-[360px]">
+                      <td className="py-2.5 pl-5 pr-3 max-w-[360px]">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <ModelIcon modelId={model.name} size={22} />
-                          <span className="truncate font-medium" title={model.name}>
+                          <span className="truncate font-medium text-[#eceef2]" title={model.name}>
                             {model.displayName || model.name}
                           </span>
                         </div>
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         {model.quantization && (
-                          <span className="inline-block px-2 py-0.5 rounded border border-indigo-400/50 bg-indigo-500/10 text-indigo-200 text-[11px] font-mono">
+                          <span className="inline-block px-2 py-0.5 rounded border border-[#a855f7]/40 bg-[#a855f7]/10 text-[#c084fc] text-[11px] font-mono">
                             {model.quantization}
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums text-gray-300">
+                      <td className="py-2.5 px-3 whitespace-nowrap font-mono tabular-nums text-[#b4bcc8]">
                         {formatBytes(model.sizeBytes)}
                       </td>
-                      <td className="py-2.5 pl-3 pr-4 whitespace-nowrap text-right">
+                      <td className="py-2.5 pl-3 pr-5 whitespace-nowrap text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            className="px-2.5 py-1 rounded-md bg-blue-600 text-white text-xs font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                            className="px-2.5 py-1 rounded-md bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-xs font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                             disabled={isBusyLoadingModel}
                             onClick={(e) => {
                               e.stopPropagation()
@@ -461,7 +463,7 @@ export function ModelSearchView({
                           </button>
                           <button
                             type="button"
-                            className="inline-flex items-center justify-center p-1.5 rounded-md border border-[#343844] bg-[#242832] text-gray-300 hover:text-red-400 hover:border-red-500/40 cursor-pointer transition-colors"
+                            className="inline-flex items-center justify-center p-1.5 rounded-md border border-[#2e3440] bg-[#1c2027] text-[#8a93a2] hover:text-red-400 hover:border-red-500/40 cursor-pointer transition-colors"
                             title="Delete model"
                             aria-label="Delete model"
                             onClick={(e) => {
@@ -547,7 +549,7 @@ export function ModelSearchView({
   }
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#181b22]">
+    <div className="flex flex-col h-full w-full bg-[#0f1114]">
       {isOffline && (
         <div
           className="flex items-center justify-between gap-3 px-4 py-2.5 bg-amber-500/15 border-b border-amber-500/40 text-amber-200 text-[13px] shrink-0"
@@ -598,13 +600,13 @@ export function ModelSearchView({
       <div className="flex flex-1 min-h-0 overflow-hidden" ref={splitContainerRef}>
         {/* Left pane: Search + Model List */}
         <div
-          className="flex flex-col shrink-0 bg-[#16181d] min-h-0"
+          className="flex flex-col shrink-0 bg-[#15181d] min-h-0"
           style={{ width: leftPaneWidth }}
         >
-          <form className="p-3 border-b border-[#262b36]" onSubmit={handleSearchSubmit}>
+          <form className="p-3 border-b border-[#272c35]" onSubmit={handleSearchSubmit}>
             <div className="relative flex items-center w-full">
               <svg
-                className="absolute left-2.5 text-gray-500 pointer-events-none"
+                className="absolute left-2.5 text-[#7d8694] pointer-events-none"
                 viewBox="0 0 24 24"
                 width="15"
                 height="15"
@@ -617,14 +619,14 @@ export function ModelSearchView({
               </svg>
               <input
                 type="text"
-                className="w-full py-2 pr-7 pl-8 rounded-lg border border-[#2e323b] bg-[#1f2229] text-[#e6e8ee] text-[13px] outline-none focus:border-blue-500 placeholder:text-gray-500 transition-colors"
+                className="w-full py-2 pr-7 pl-8 rounded-lg border border-[#272c35] bg-[#0f1114] text-[#eceef2] text-[13px] outline-none focus:border-[#3e4656] placeholder:text-[#68717f] transition-colors"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search models by name or author..."
               />
               {isSearching && (
                 <span
-                  className="absolute right-2.5 w-3 h-3 border-2 border-[#383c47] border-t-blue-400 rounded-full animate-spin"
+                  className="absolute right-2.5 w-3 h-3 border-2 border-[#2e3440] border-t-[#a855f7] rounded-full animate-spin"
                   title="Searching..."
                 />
               )}
@@ -636,10 +638,10 @@ export function ModelSearchView({
               <button
                 key={m.id}
                 type="button"
-                className={`w-full text-left px-3 py-2.5 rounded-lg border cursor-pointer flex flex-col gap-1 transition-colors ${
+                className={`relative w-full text-left px-3 py-2.5 rounded-lg border cursor-pointer flex flex-col gap-1 transition-colors ${
                   selectedModelId === m.id
-                    ? 'bg-[#3b49df] border-[#5b69f5] text-white'
-                    : 'bg-[#181b22] border-transparent text-[#e6e8ee] hover:border-[#3d4557]'
+                    ? 'bg-[#1c2027] border-[#3e4656] text-[#eceef2]'
+                    : 'bg-[#0f1114] border-[#272c35]/70 text-[#b4bcc8] hover:border-[#363d49] hover:text-[#eceef2]'
                 }`}
                 onClick={() => void selectModel(m.id)}
               >
@@ -647,7 +649,9 @@ export function ModelSearchView({
                   <ModelIcon modelId={m.id} size={34} />
                   <div className="flex-1 min-w-0 flex flex-col gap-1">
                     <div className="flex justify-between items-baseline gap-2">
-                      <span className="text-[13px] font-semibold truncate">{m.displayName}</span>
+                      <span className="text-[13px] font-semibold text-[#eceef2] truncate">
+                        {m.displayName}
+                      </span>
                       {m.tags.length > 0 && (
                         <div className="flex items-center gap-1 shrink-0">
                           {m.tags.slice(0, 3).map((tag) => (
@@ -656,10 +660,10 @@ export function ModelSearchView({
                         </div>
                       )}
                     </div>
-                    <div className="flex justify-between text-[11px] opacity-80">
+                    <div className="flex justify-between text-[11px] text-[#7d8694]">
                       <span className="truncate">{m.author}</span>
-                      <span className="text-slate-300 tabular-nums shrink-0">
-                        ↓ {m.downloads.toLocaleString()} · ★ {m.likes.toLocaleString()}
+                      <span className="font-mono tabular-nums shrink-0">
+                        ↓ {m.downloads.toLocaleString()} ★ {m.likes.toLocaleString()}
                         {m.lastModified ? ` · ${formatRelativeDate(m.lastModified)}` : ''}
                       </span>
                     </div>
@@ -668,7 +672,7 @@ export function ModelSearchView({
               </button>
             ))}
             {!isSearching && models.length === 0 && (
-              <div className="p-4 text-center text-[13px] text-gray-500">
+              <div className="p-4 text-center text-[13px] text-[#7d8694]">
                 No matching GGUF models found.
               </div>
             )}
@@ -677,7 +681,7 @@ export function ModelSearchView({
 
         {/* Draggable Split Resizer */}
         <div
-          className="w-[5px] shrink-0 bg-[#242730] cursor-col-resize hover:bg-blue-500 active:bg-blue-500 transition-colors"
+          className="w-[3px] shrink-0 bg-[#1d2128] cursor-col-resize hover:bg-[#3e4656] active:bg-[#525c70] transition-colors"
           onMouseDown={startResizing}
           role="separator"
           aria-orientation="vertical"
@@ -685,7 +689,7 @@ export function ModelSearchView({
         />
 
         {/* Right pane: Model Details */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden bg-[#1b1d23] relative">
+        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden bg-[#0f1114] relative">
           {headerAction && <div className="absolute top-3 right-4 z-30">{headerAction}</div>}
           {isLoadingDetails ? (
             <div className="p-4 text-center text-[13px] text-gray-500">
@@ -736,32 +740,34 @@ export function ModelSearchView({
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-4 px-3.5 py-2.5 rounded-lg bg-[#111318] border border-[#262b36]">
+              <div className="flex flex-wrap gap-4 px-3.5 py-2.5 rounded-lg bg-[#15181d] border border-[#272c35]">
                 {modelDetails.params && (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-gray-500">PARAMS</span>
-                    <span className="text-xs font-semibold text-gray-200">{modelDetails.params}</span>
+                    <span className="text-[11.5px] font-medium text-[#7d8694]">Params</span>
+                    <span className="text-xs font-mono font-semibold text-[#eceef2]">
+                      {modelDetails.params}
+                    </span>
                   </div>
                 )}
                 {modelDetails.architecture && (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-gray-500">ARCH</span>
-                    <span className="text-xs font-semibold text-gray-200">
+                    <span className="text-[11.5px] font-medium text-[#7d8694]">Architecture</span>
+                    <span className="text-xs font-mono font-semibold text-[#eceef2]">
                       {modelDetails.architecture}
                     </span>
                   </div>
                 )}
                 {modelDetails.contextLength && (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-gray-500">CONTEXT</span>
-                    <span className="text-xs font-semibold text-gray-200">
+                    <span className="text-[11.5px] font-medium text-[#7d8694]">Context</span>
+                    <span className="text-xs font-mono font-semibold tabular-nums text-[#eceef2]">
                       {modelDetails.contextLength.toLocaleString()}
                     </span>
                   </div>
                 )}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-gray-500">FORMAT</span>
-                  <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
+                  <span className="text-[11.5px] font-medium text-[#7d8694]">Format</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#1c2027] border border-[#2e3440] text-[#b4bcc8] text-[10.5px] font-mono font-semibold tracking-wide">
                     GGUF
                   </span>
                 </div>
@@ -769,18 +775,18 @@ export function ModelSearchView({
 
               {modelDetails.tags.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold text-gray-500">CAPABILITIES</span>
+                  <span className="text-[11.5px] font-medium text-[#7d8694]">Capabilities</span>
                   {modelDetails.tags.map((tag) => (
                     <CapabilityBadge key={tag} capability={tag} />
                   ))}
                 </div>
               )}
 
-              <div className="p-3.5 rounded-xl bg-[#111318] border border-[#2e3442] flex flex-col gap-2.5">
-                <div className="text-[13px] font-semibold text-gray-200">Download Options</div>
+              <div className="p-4 rounded-xl bg-[#15181d] border border-[#272c35] flex flex-col gap-3">
+                <div className="text-[13px] font-semibold text-[#eceef2]">Download options</div>
 
                 {visibleFiles.length === 0 ? (
-                  <div className="p-4 text-center text-[13px] text-gray-500">
+                  <div className="p-4 text-center text-[13px] text-[#7d8694]">
                     No .gguf files found in this model.
                   </div>
                 ) : (
@@ -788,35 +794,35 @@ export function ModelSearchView({
                     <div className="relative w-full" ref={quantMenuRef}>
                       <button
                         type="button"
-                        className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg border border-[#2e323b] bg-gradient-to-b from-[#252830] to-[#1d1f26] text-[#e6e8ee] text-[13px] cursor-pointer hover:border-[#464c5a] transition-colors"
+                        className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg border border-[#2e3440] bg-[#1c2027] text-[#eceef2] text-[13px] cursor-pointer hover:border-[#3e4656] transition-colors"
                         onClick={() => setIsQuantMenuOpen((prev) => !prev)}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="px-1.5 py-0.5 rounded bg-[#3b49df] text-white text-[10px] font-bold tracking-wide shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-[10px] font-mono font-bold tracking-wide shrink-0">
                             GGUF
                           </span>
-                          <span className="truncate text-gray-100 font-medium" title={selectedFile?.filename}>
+                          <span className="truncate text-[#eceef2] font-medium" title={selectedFile?.filename}>
                             {selectedFile?.filename}
                           </span>
                           {selectedFile?.quantization && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-slate-300 text-[11px] font-mono shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-[#0f1114] border border-[#2e3440] text-[#b4bcc8] text-[11px] font-mono shrink-0">
                               {selectedFile.quantization}
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs text-gray-400 tabular-nums">
+                          <span className="text-xs font-mono text-[#7d8694] tabular-nums">
                             {selectedFile && selectedFile.sizeBytes > 0
                               ? formatBytes(selectedFile.sizeBytes)
                               : 'Unknown'}
                           </span>
-                          <span className="text-xs text-gray-400">▾</span>
+                          <span className="text-xs text-[#7d8694]">▾</span>
                         </div>
                       </button>
 
                       {isQuantMenuOpen && (
-                        <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-40 rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl overflow-hidden">
-                          <div className="px-3 py-2 text-xs font-semibold text-gray-200 border-b border-[#2b2f39] bg-[#242730]">
+                        <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-40 rounded-xl bg-[#15181d] border border-[#2e3440] shadow-2xl overflow-hidden">
+                          <div className="px-3 py-2 text-xs font-semibold text-[#eceef2] border-b border-[#272c35] bg-[#1c2027]">
                             Choose a download option
                           </div>
                           <div className="max-h-60 overflow-y-auto p-1 flex flex-col gap-0.5">
@@ -832,8 +838,8 @@ export function ModelSearchView({
                                   type="button"
                                   className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[12.5px] cursor-pointer transition-colors ${
                                     isSelected
-                                      ? 'bg-[#2e3446] text-white'
-                                      : 'text-gray-200 hover:bg-[#2a2e38]'
+                                      ? 'bg-[#1c2027] text-[#eceef2] border border-[#3e4656]'
+                                      : 'text-[#b4bcc8] border border-transparent hover:bg-[#1c2027] hover:text-[#eceef2]'
                                   }`}
                                   onClick={() => {
                                     setSelectedFilename(file.filename)
@@ -841,30 +847,30 @@ export function ModelSearchView({
                                   }}
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
-                                    <span className="w-3.5 text-xs text-gray-400 shrink-0">
+                                    <span className="w-3.5 text-xs text-[#eceef2] shrink-0">
                                       {isSelected ? '✓' : ''}
                                     </span>
-                                    <span className="px-1.5 py-0.5 rounded bg-[#3b49df] text-white text-[10px] font-bold tracking-wide shrink-0">
+                                    <span className="px-1.5 py-0.5 rounded bg-[#1c2027] border border-[#2e3440] text-[#b4bcc8] text-[10px] font-mono font-bold tracking-wide shrink-0">
                                       GGUF
                                     </span>
                                     <span className="truncate font-medium" title={file.filename}>
                                       {file.filename}
                                     </span>
                                     {file.quantization && (
-                                      <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-slate-300 text-[11px] font-mono shrink-0">
+                                      <span className="px-1.5 py-0.5 rounded bg-[#0f1114] border border-[#2e3440] text-[#b4bcc8] text-[11px] font-mono shrink-0">
                                         {file.quantization}
                                       </span>
                                     )}
                                     {fileFits !== null && (
                                       <span
                                         className={`w-2 h-2 rounded-full shrink-0 ${
-                                          fileFits ? 'bg-green-500' : 'bg-amber-500'
+                                          fileFits ? 'bg-emerald-400' : 'bg-amber-400'
                                         }`}
                                         title={fileFits ? 'Fits in RAM' : 'May exceed RAM'}
                                       />
                                     )}
                                   </div>
-                                  <span className="text-xs text-gray-400 tabular-nums shrink-0">
+                                  <span className="text-xs font-mono text-[#7d8694] tabular-nums shrink-0">
                                     {file.sizeBytes > 0 ? formatBytes(file.sizeBytes) : 'Unknown'}
                                   </span>
                                 </button>
@@ -878,7 +884,7 @@ export function ModelSearchView({
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         {selectedFile?.quantization && (
-                          <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-semibold tracking-wide">
+                          <span className="px-1.5 py-0.5 rounded bg-[#1c2027] border border-[#2e3440] text-[#b4bcc8] text-[10.5px] font-mono font-semibold tracking-wide">
                             {selectedFile.quantization}
                           </span>
                         )}
@@ -886,7 +892,7 @@ export function ModelSearchView({
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
                               fitsInRam
-                                ? 'bg-green-500/15 text-green-400'
+                                ? 'bg-emerald-500/15 text-emerald-400'
                                 : 'bg-amber-500/15 text-amber-400'
                             }`}
                           >
@@ -899,7 +905,7 @@ export function ModelSearchView({
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                            className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-[13px] font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                             disabled={isBusyLoadingModel}
                             onClick={() => void onLoadModel(existingDownloaded.path)}
                           >
@@ -907,7 +913,7 @@ export function ModelSearchView({
                           </button>
                           <button
                             type="button"
-                            className="px-3 py-1.5 rounded-lg border border-[#2e3442] bg-[#212631] text-gray-200 text-[13px] font-medium cursor-pointer hover:bg-[#2a303e] transition-colors"
+                            className="px-3 py-1.5 rounded-lg border border-[#2e3440] bg-[#1c2027] text-[#eceef2] text-[13px] font-medium cursor-pointer hover:bg-[#222730] transition-colors"
                             onClick={() => setModelToDelete(existingDownloaded)}
                           >
                             Delete
@@ -919,7 +925,7 @@ export function ModelSearchView({
                         <button
                           type="button"
                           disabled
-                          className="px-3.5 py-1.5 rounded-lg bg-[#262b36] text-gray-300 text-[13px] font-medium cursor-default"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#1c2027] border border-[#2e3440] text-[#b4bcc8] text-[13px] font-medium cursor-default"
                         >
                           {currentDownload.status === 'paused'
                             ? `Paused (${currentDownload.percent}%)`
@@ -928,7 +934,7 @@ export function ModelSearchView({
                       ) : (
                         <button
                           type="button"
-                          className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-[13px] font-medium cursor-pointer hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                          className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-[13px] font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                           disabled={!selectedFile}
                           onClick={handleDownload}
                         >
@@ -944,9 +950,9 @@ export function ModelSearchView({
               </div>
 
               <div className="flex flex-col gap-2">
-                <div className="text-xs font-semibold tracking-wider text-gray-400">README</div>
+                <div className="text-xs font-medium text-[#7d8694]">Model card</div>
                 {modelDetails.readme ? (
-                  <div className="readme-markdown px-4 py-4 rounded-lg bg-[#111318] border border-[#262b36] text-gray-300 text-[13.5px] leading-relaxed select-text break-words">
+                  <div className="readme-markdown px-5 py-4 rounded-xl bg-[#15181d] border border-[#272c35] text-[#b4bcc8] text-[13.5px] leading-relaxed select-text break-words">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw, rehypeSanitize]}
@@ -955,7 +961,8 @@ export function ModelSearchView({
                           <a href={href} target="_blank" rel="noreferrer">
                             {children}
                           </a>
-                        )
+                        ),
+                        img: () => null
                       }}
                     >
                       {modelDetails.readme}

@@ -51,15 +51,15 @@ function CodeBlock({ language, code }: CodeBlockProps): React.JSX.Element {
   }
 
   return (
-    <div className="my-3 rounded-xl border border-[#2a2f3a] bg-[#0e1015] overflow-hidden">
-      <div className="flex items-center justify-between px-3.5 py-2 bg-[#171a22] border-b border-[#252a34]">
-        <span className="text-xs font-mono text-gray-400 select-none">{language || 'code'}</span>
+    <div className="my-3 rounded-xl border border-[#272c35] bg-[#0b0d10] overflow-hidden">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-[#15181d] border-b border-[#272c35]">
+        <span className="text-xs font-mono text-[#7d8694] select-none">{language || 'code'}</span>
         <button
           type="button"
           className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs cursor-pointer transition-colors ${
             copied
-              ? 'text-green-400 bg-green-500/10'
-              : 'text-gray-400 hover:text-gray-100 hover:bg-[#252a36]'
+              ? 'text-emerald-400 bg-emerald-500/10'
+              : 'text-[#8a93a2] hover:text-[#eceef2] hover:bg-[#1c2027]'
           }`}
           onClick={() => void handleCopy()}
           title={copied ? 'Copied!' : 'Copy code'}
@@ -127,15 +127,13 @@ function extractText(node: ReactNode): string {
 
 interface ChatMessageContentProps {
   content: string
-  isStreaming?: boolean
 }
 
 export function ChatMessageContent({
-  content,
-  isStreaming = false
+  content
 }: ChatMessageContentProps): React.JSX.Element {
   return (
-    <div className="chat-markdown w-full text-[14.5px] leading-7 text-[#e6e8ee] break-words">
+    <div className="chat-markdown w-full text-[14.5px] leading-[1.7] text-[#eceef2] break-words">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -196,7 +194,7 @@ export function ChatMessageContent({
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                className="text-blue-400 hover:underline"
+                className="text-[#5ba4cf] hover:underline"
               >
                 {children}
               </a>
@@ -204,31 +202,28 @@ export function ChatMessageContent({
           },
           table({ children }) {
             return (
-              <div className="my-3 overflow-x-auto rounded-lg border border-[#2a2f3a]">
+              <div className="my-3 overflow-x-auto rounded-lg border border-[#272c35]">
                 <table className="w-full border-collapse text-sm">{children}</table>
               </div>
             )
           },
           th({ children }) {
             return (
-              <th className="border-b border-[#2a2f3a] bg-[#171a22] px-3 py-2 text-left font-semibold text-gray-200">
+              <th className="border-b border-[#272c35] bg-[#15181d] px-3 py-2 text-left font-semibold text-[#eceef2]">
                 {children}
               </th>
             )
           },
           td({ children }) {
-            return <td className="border-b border-[#222630] px-3 py-2 text-gray-300">{children}</td>
+            return <td className="border-b border-[#1d2128] px-3 py-2 text-[#b4bcc8]">{children}</td>
           },
           hr() {
-            return <hr className="my-4 border-[#2a2f3a]" />
+            return <hr className="my-4 border-[#272c35]" />
           }
         }}
       >
         {content}
       </ReactMarkdown>
-      {isStreaming && (
-        <span className="inline-block w-1.5 h-4 ml-0.5 align-text-bottom bg-gray-400 animate-pulse" />
-      )}
     </div>
   )
 }

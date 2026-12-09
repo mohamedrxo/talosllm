@@ -80,10 +80,10 @@ export function DownloadManager({
         onClick={onToggleOpen}
         className={`relative w-8 h-8 rounded-lg border inline-flex items-center justify-center cursor-pointer transition-colors ${
           isOpen
-            ? 'border-blue-500/70 bg-[#252b38] text-white'
+            ? 'border-[#a855f7]/70 bg-[#1c2027] text-[#eceef2]'
             : activeDownloads.length > 0
-              ? 'border-blue-500/50 bg-[#21252e] text-blue-300 hover:bg-[#292e39]'
-              : 'border-[#2e3442] bg-[#21252e] text-gray-300 hover:bg-[#292e39] hover:text-white hover:border-[#464e62]'
+              ? 'border-[#a855f7]/50 bg-[#1c2027] text-[#c084fc] hover:bg-[#222730]'
+              : 'border-[#2e3440] bg-[#1c2027] text-[#b4bcc8] hover:bg-[#222730] hover:text-[#eceef2] hover:border-[#3e4656]'
         }`}
         title={
           activeDownloads.length > 0
@@ -111,8 +111,8 @@ export function DownloadManager({
           <span
             className={`absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center leading-none shadow ${
               activeDownloads.length > 0
-                ? 'bg-blue-500 text-white'
-                : 'bg-amber-500 text-[#111318]'
+                ? 'bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white'
+                : 'bg-[#363d49] text-[#eceef2]'
             }`}
           >
             {badgeCount}
@@ -121,12 +121,12 @@ export function DownloadManager({
       </button>
 
       {isOpen && (
-        <div className="absolute top-[calc(100%+8px)] right-0 w-[380px] max-w-[92vw] z-50 rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#242730] border-b border-[#2b2f39]">
+        <div className="absolute top-[calc(100%+8px)] right-0 w-[380px] max-w-[92vw] z-50 rounded-xl bg-[#15181d] border border-[#2e3440] shadow-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#1c2027] border-b border-[#272c35]">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-gray-100">Downloads</span>
+              <span className="text-xs font-semibold text-[#eceef2]">Downloads</span>
               {activeDownloads.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 text-[10px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#a855f7]/15 text-[#c084fc] text-[10px] font-semibold">
                   {activeDownloads.length} active
                 </span>
               )}
@@ -171,25 +171,25 @@ export function DownloadManager({
                 return (
                   <div
                     key={item.filename}
-                    className="p-2.5 rounded-lg bg-[#181b22] border border-[#2b2f3a] flex flex-col gap-2"
+                    className="p-2.5 rounded-lg bg-[#0f1114] border border-[#272c35] flex flex-col gap-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div
-                          className="text-[12.5px] font-medium text-gray-100 truncate"
+                          className="text-[12.5px] font-medium text-[#eceef2] truncate"
                           title={item.filename}
                         >
                           {item.filename}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-400">
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#7d8694]">
                           <span
                             className={`font-medium ${
                               isDownloading
-                                ? 'text-blue-400'
+                                ? 'text-[#c084fc]'
                                 : isPaused
                                   ? 'text-amber-400'
                                   : isCompleted
-                                    ? 'text-green-400'
+                                    ? 'text-emerald-400'
                                     : 'text-red-400'
                             }`}
                           >
@@ -318,15 +318,15 @@ export function DownloadManager({
                       </div>
                     </div>
 
-                    <div className="w-full h-1.5 rounded-full bg-[#262b36] overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-[#272c35] overflow-hidden">
                       <div
                         className={`h-full transition-all duration-150 ${
                           isDownloading
-                            ? 'bg-blue-500'
+                            ? 'bg-gradient-to-r from-[#7c3aed] to-[#a855f7]'
                             : isPaused
                               ? 'bg-amber-500'
                               : isCompleted
-                                ? 'bg-green-500'
+                                ? 'bg-emerald-500'
                                 : 'bg-red-500'
                         }`}
                         style={{ width: `${isCompleted ? 100 : item.percent}%` }}

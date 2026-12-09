@@ -42,12 +42,12 @@ export function ResourceGraph({
   const gradientId = `grad-${label.toLowerCase().replace(/[^a-z0-9]/g, '')}`
 
   return (
-    <div className="flex flex-col gap-1.5 px-2.5 py-2 rounded-lg bg-[#111318] border border-[#262b36]">
+    <div className="flex flex-col gap-1.5 px-2.5 py-2 rounded-lg bg-[#0f1114] border border-[#272c35]">
       <div className="flex items-center justify-between gap-1.5">
-        <span className="text-[11px] font-semibold text-gray-400 tracking-wide">{label}</span>
+        <span className="text-[11px] font-medium text-[#7d8694]">{label}</span>
         <span
-          className={`text-[11px] font-semibold tabular-nums ${
-            latest >= highThreshold ? 'text-amber-400' : 'text-gray-200'
+          className={`text-[11px] font-mono font-medium tabular-nums ${
+            latest >= highThreshold ? 'text-amber-400' : 'text-[#eceef2]'
           }`}
         >
           {valueText}
@@ -76,10 +76,93 @@ export function ResourceGraph({
         />
         {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
         {linePath && (
-          <path d={linePath} fill="none" stroke={strokeColor} strokeWidth="1.75" strokeLinejoin="round" />
+          <path
+            d={linePath}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
         )}
       </svg>
     </div>
   )
 }
 
+interface ResourceCircleProps {
+  label: string
+  percent: number
+  color: string
+  title?: string
+  highThreshold?: number
+  size?: number
+  strokeWidth?: number
+}
+
+export function ResourceCircle({
+  label,
+  percent,
+  color,
+  title,
+  highThreshold = 85,
+  size = 40,
+  strokeWidth = 3.2
+}: ResourceCircleProps): React.JSX.Element {
+  const clamped = Math.min(100, Math.max(0, Math.round(percent)))
+  const strokeColor = clamped >= highThreshold ? '#f59e0b' : color
+  const center = size / 2
+  const radius = (size - strokeWidth) / 2
+  const circumference = 2 * Math.PI * radius
+  const dashOffset = circumference * (1 - clamped / 100)
+
+  return (
+    <div
+      className="flex flex-col items-center gap-1"
+      title={title ?? `${label} ${clamped}%`}
+      aria-label={title ?? `${label} ${clamped}%`}
+    >
+      <div
+        className="relative flex items-center justify-center"
+        style={{ width: size, height: size }}
+      >
+        <svg
+          className="-rotate-90 block"
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+        >
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="#222631"
+            strokeWidth={strokeWidth}
+          />
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            className="transition-[stroke-dashoffset,stroke] duration-300 ease-out"
+          />
+        </svg>
+        <span
+          className={`absolute inset-0 flex items-center justify-center text-[10px] font-mono font-semibold tabular-nums leading-none ${
+            clamped >= highThreshold ? 'text-amber-400' : 'text-[#eceef2]'
+          }`}
+        >
+          {clamped}%
+        </span>
+      </div>
+      <span className="text-[9px] font-medium tracking-wider uppercase leading-none text-[#7d8694]">
+        {label}
+      </span>
+    </div>
+  )
+}

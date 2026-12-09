@@ -67,14 +67,14 @@ export function ChatContextMenu({
     <div
       ref={menuRef}
       style={{ left, top }}
-      className="fixed z-50 w-[190px] rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl py-1 text-[13px] text-gray-200 select-none"
+      className="fixed z-50 w-[190px] rounded-xl bg-[#15181d] border border-[#2e3440] shadow-2xl py-1 text-[13px] text-[#eceef2] select-none"
       role="menu"
     >
       {target.type === 'folder' ? (
         <>
           <button
             type="button"
-            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#3b49df] hover:text-white cursor-pointer transition-colors"
+            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#222730] hover:text-white cursor-pointer transition-colors"
             onClick={() => {
               onNewChatInFolder(target.folderId)
               onClose()
@@ -84,7 +84,7 @@ export function ChatContextMenu({
           </button>
           <button
             type="button"
-            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#3b49df] hover:text-white cursor-pointer transition-colors"
+            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#222730] hover:text-white cursor-pointer transition-colors"
             onClick={() => {
               onRename(target)
               onClose()
@@ -116,7 +116,7 @@ export function ChatContextMenu({
           <button
             type="button"
             onMouseEnter={() => setOpenSubmenu(null)}
-            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#3b49df] hover:text-white cursor-pointer transition-colors"
+            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#222730] hover:text-white cursor-pointer transition-colors"
             onClick={() => {
               onRename(target)
               onClose()
@@ -128,7 +128,7 @@ export function ChatContextMenu({
           <button
             type="button"
             onMouseEnter={() => setOpenSubmenu(null)}
-            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#3b49df] hover:text-white cursor-pointer transition-colors"
+            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#222730] hover:text-white cursor-pointer transition-colors"
             onClick={() => {
               onDuplicateChat(target.chatId)
               onClose()
@@ -147,8 +147,8 @@ export function ChatContextMenu({
               onClick={() => setOpenSubmenu((prev) => (prev === 'move' ? null : 'move'))}
               className={`w-full flex items-center justify-between px-3 py-1.5 text-left cursor-pointer transition-colors ${
                 openSubmenu === 'move'
-                  ? 'bg-blue-600 text-white'
-                  : 'hover:bg-[#3b49df] hover:text-white'
+                  ? 'bg-[#222730] text-white'
+                  : 'hover:bg-[#222730] hover:text-white'
               }`}
             >
               <span>Move to Folder</span>
@@ -159,7 +159,7 @@ export function ChatContextMenu({
               <div
                 className={`absolute top-0 ${
                   submenuOnLeft ? 'right-[calc(100%+4px)]' : 'left-[calc(100%+4px)]'
-                } w-[195px] rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl py-1 max-h-56 overflow-y-auto`}
+                } w-[195px] rounded-xl bg-[#15181d] border border-[#2e3440] shadow-2xl py-1 max-h-56 overflow-y-auto`}
               >
                 {target.currentFolderId && (
                   <button
@@ -213,8 +213,8 @@ export function ChatContextMenu({
               onClick={() => setOpenSubmenu((prev) => (prev === 'export' ? null : 'export'))}
               className={`w-full flex items-center justify-between px-3 py-1.5 text-left cursor-pointer transition-colors ${
                 openSubmenu === 'export'
-                  ? 'bg-blue-600 text-white'
-                  : 'hover:bg-[#3b49df] hover:text-white'
+                  ? 'bg-[#222730] text-white'
+                  : 'hover:bg-[#222730] hover:text-white'
               }`}
             >
               <span>Export</span>
@@ -225,7 +225,7 @@ export function ChatContextMenu({
               <div
                 className={`absolute top-0 ${
                   submenuOnLeft ? 'right-[calc(100%+4px)]' : 'left-[calc(100%+4px)]'
-                } w-[225px] rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl py-1`}
+                } w-[225px] rounded-xl bg-[#15181d] border border-[#2e3440] shadow-2xl py-1`}
               >
                 <button
                   type="button"

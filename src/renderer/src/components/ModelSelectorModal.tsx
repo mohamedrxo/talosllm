@@ -132,9 +132,9 @@ export function ModelSelectorModal({
       aria-modal="true"
       aria-label="Select a model"
     >
-      <div className="w-[680px] max-w-[92vw] rounded-xl bg-[#1f2229] border border-[#343844] shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-[680px] max-w-[92vw] rounded-xl bg-[#15181d] border border-[#2e3440] shadow-2xl overflow-hidden flex flex-col">
         {/* Top Filter Input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#2b2f39]">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#272c35]">
           <input
             ref={inputRef}
             type="text"
@@ -144,12 +144,12 @@ export function ModelSelectorModal({
               setHighlightedIndex(0)
             }}
             placeholder="Type to filter models..."
-            className="flex-1 bg-transparent text-[14px] text-gray-100 placeholder:text-gray-500 outline-none"
+            className="flex-1 bg-transparent text-[14px] text-[#eceef2] placeholder:text-[#68717f] outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-md bg-[#2a2e38] hover:bg-[#343946] text-gray-300 hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-md bg-[#1c2027] hover:bg-[#222730] text-[#8a93a2] hover:text-[#eceef2] inline-flex items-center justify-center cursor-pointer transition-colors"
             aria-label="Close model selector"
           >
             <svg
@@ -168,10 +168,10 @@ export function ModelSelectorModal({
         </div>
 
         {/* Subheader: Your Models + Sort Pills */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2 bg-[#1a1d24] border-b border-[#2b2f39]">
-          <span className="text-xs font-medium text-gray-300">Your Models</span>
+        <div className="flex items-center justify-between gap-3 px-4 py-2 bg-[#1a1e25] border-b border-[#272c35]">
+          <span className="text-xs font-medium text-[#b4bcc8]">Your Models</span>
 
-          <div className="inline-flex items-center rounded-lg bg-[#14161b] border border-[#2a2e38] p-0.5">
+          <div className="inline-flex items-center rounded-lg bg-[#0f1114] border border-[#272c35] p-0.5">
             {(
               [
                 ['recency', 'Recency'],
@@ -186,7 +186,9 @@ export function ModelSelectorModal({
                   type="button"
                   onClick={() => handleSortClick(key)}
                   className={`px-2.5 py-0.5 rounded-md text-[11.5px] font-medium cursor-pointer transition-colors ${
-                    active ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'
+                    active
+                      ? 'bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white'
+                      : 'text-[#8a93a2] hover:text-[#eceef2]'
                   }`}
                 >
                   {label}
@@ -198,9 +200,9 @@ export function ModelSelectorModal({
         </div>
 
         {/* Models List */}
-        <div className="max-h-[340px] overflow-y-auto divide-y divide-[#262a34]">
+        <div className="max-h-[340px] overflow-y-auto divide-y divide-[#222730]">
           {filteredAndSorted.length === 0 ? (
-            <div className="py-10 px-4 text-center text-[13px] text-gray-400">
+            <div className="py-10 px-4 text-center text-[13px] text-[#7d8694]">
               {models.length === 0
                 ? 'No downloaded models in your Library yet.'
                 : 'No models match your filter.'}
@@ -217,41 +219,41 @@ export function ModelSelectorModal({
                   onClick={() => onSelectModel(model.path)}
                   className={`w-full grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-left cursor-pointer transition-colors ${
                     isHighlighted
-                      ? 'bg-[#2a2f3d]'
+                      ? 'bg-[#1c2027]'
                       : isLoaded
-                        ? 'bg-[#232836]'
-                        : 'hover:bg-[#252934]'
+                        ? 'bg-[#1a1f27]'
+                        : 'hover:bg-[#1c2027]/70'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {isLoaded && (
                       <span
-                        className="w-2 h-2 rounded-full bg-green-500 shrink-0"
+                        className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"
                         title="Currently loaded"
                       />
                     )}
-                    <span className="text-[13.5px] font-medium text-gray-100 truncate" title={model.name}>
+                    <span className="text-[13.5px] font-medium text-[#eceef2] truncate" title={model.name}>
                       {model.displayName}
                     </span>
                     {model.quantization && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#262932] border border-[#383c47] text-gray-300 text-[10.5px] font-mono shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#0f1114] border border-[#2e3440] text-[#b4bcc8] text-[10.5px] font-mono shrink-0">
                         {model.quantization}
                       </span>
                     )}
                   </div>
 
-                  <div className="text-xs text-gray-400 font-mono truncate text-center">
+                  <div className="text-xs text-[#7d8694] font-mono truncate text-center">
                     {model.publisher}
                   </div>
 
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="px-1.5 py-0.5 rounded bg-[#22252e] border border-[#383c47] text-gray-300 text-[10.5px] font-mono">
+                    <span className="px-1.5 py-0.5 rounded bg-[#0f1114] border border-[#2e3440] text-[#b4bcc8] text-[10.5px] font-mono">
                       {model.arch}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#4f46e5] text-white text-[10.5px] font-bold tracking-wide">
+                    <span className="px-2 py-0.5 rounded bg-[#a855f7]/15 border border-[#a855f7]/40 text-[#c084fc] text-[10.5px] font-mono font-semibold tracking-wide">
                       GGUF
                     </span>
-                    <span className="text-xs text-gray-300 font-mono tabular-nums w-[74px] text-right">
+                    <span className="text-xs text-[#b4bcc8] font-mono tabular-nums w-[74px] text-right">
                       {formatSize(model.sizeBytes)}
                     </span>
                   </div>
@@ -262,29 +264,29 @@ export function ModelSelectorModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#2b2f39] bg-[#191c22]">
-          <span className="text-[11px] text-gray-500 hidden sm:inline">
-            ↑↓ to navigate · Enter to load · Esc to close
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#272c35] bg-[#15181d]">
+          <span className="text-[11px] text-[#7d8694] hidden sm:inline">
+            ↑↓ to navigate, Enter to load, Esc to close
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={onSelectLocalFile}
-              className="px-2.5 py-1 rounded-md border border-[#2e3442] bg-[#212631] text-gray-300 text-xs font-medium cursor-pointer hover:bg-[#2a303e] hover:text-white transition-colors"
+              className="px-2.5 py-1 rounded-md border border-[#2e3440] bg-[#1c2027] text-[#b4bcc8] text-xs font-medium cursor-pointer hover:bg-[#222730] hover:text-[#eceef2] transition-colors"
             >
               Browse File...
             </button>
             <button
               type="button"
               onClick={onOpenLibrary}
-              className="px-2.5 py-1 rounded-md border border-[#2e3442] bg-[#212631] text-gray-300 text-xs font-medium cursor-pointer hover:bg-[#2a303e] hover:text-white transition-colors"
+              className="px-2.5 py-1 rounded-md border border-[#2e3440] bg-[#1c2027] text-[#b4bcc8] text-xs font-medium cursor-pointer hover:bg-[#222730] hover:text-[#eceef2] transition-colors"
             >
               Open Library
             </button>
             <button
               type="button"
               onClick={onOpenSearch}
-              className="px-2.5 py-1 rounded-md bg-blue-600 text-white text-xs font-medium cursor-pointer hover:bg-blue-700 transition-colors"
+              className="px-2.5 py-1 rounded-md bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-xs font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] transition-colors"
             >
               Download Models
             </button>
