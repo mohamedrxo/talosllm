@@ -27,7 +27,7 @@ function detectVendor(modelId: string): VendorKey {
   return 'generic'
 }
 
-export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Element {
+export function ModelIcon({ modelId, size = 40 }: ModelIconProps): React.JSX.Element {
   const vendor = detectVendor(modelId)
 
   return (
@@ -37,7 +37,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       aria-hidden="true"
     >
       {vendor === 'google' && (
-        <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62}>
+        <svg viewBox="0 0 24 24" width={size * 0.74} height={size * 0.74}>
           <path
             fill="#4285F4"
             d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -58,7 +58,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       )}
 
       {vendor === 'meta' && (
-        <svg viewBox="0 0 24 24" width={size * 0.65} height={size * 0.65} fill="none">
+        <svg viewBox="0 0 24 24" width={size * 0.76} height={size * 0.76} fill="none">
           <path
             d="M6.8 6.5c-2.6 0-4.3 2.5-4.3 5.7 0 2.9 1.4 4.8 3.5 4.8 1.9 0 3.2-1.7 5.1-5.2 1.9 3.5 3.2 5.2 5.1 5.2 2.1 0 3.5-1.9 3.5-4.8 0-3.2-1.7-5.7-4.3-5.7-1.8 0-3.1 1.3-4.3 3.3-1.2-2-2.5-3.3-4.3-3.3z"
             stroke="#0082FB"
@@ -70,7 +70,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       )}
 
       {vendor === 'qwen' && (
-        <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none">
+        <svg viewBox="0 0 24 24" width={size * 0.74} height={size * 0.74} fill="none">
           <path
             d="M12 2.5L19.8 7v10L12 21.5 4.2 17V7L12 2.5z"
             stroke="#8B5CF6"
@@ -88,7 +88,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       )}
 
       {vendor === 'microsoft' && (
-        <svg viewBox="0 0 24 24" width={size * 0.56} height={size * 0.56}>
+        <svg viewBox="0 0 24 24" width={size * 0.68} height={size * 0.68}>
           <rect x="2" y="2" width="9" height="9" fill="#F25022" />
           <rect x="13" y="2" width="9" height="9" fill="#7FBA00" />
           <rect x="2" y="13" width="9" height="9" fill="#00A4EF" />
@@ -97,7 +97,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       )}
 
       {vendor === 'mistral' && (
-        <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6}>
+        <svg viewBox="0 0 24 24" width={size * 0.72} height={size * 0.72}>
           <rect x="3" y="4" width="4" height="4" fill="#F7D046" />
           <rect x="17" y="4" width="4" height="4" fill="#F7D046" />
           <rect x="3" y="8" width="8" height="4" fill="#F2A73B" />
@@ -110,7 +110,7 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       )}
 
       {vendor === 'deepseek' && (
-        <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none">
+        <svg viewBox="0 0 24 24" width={size * 0.74} height={size * 0.74} fill="none">
           <path
             d="M4 13c0-4.4 3.6-8 8-8 3.6 0 6.6 2.4 7.6 5.7-.9-.4-1.9-.7-3.1-.7-3.3 0-5.5 2-6.5 4.2-1 2.2-2.7 3.3-4.5 3.3-.6 0-1.1-.1-1.5-.3V13z"
             fill="#4D6BFE"
@@ -120,14 +120,14 @@ export function ModelIcon({ modelId, size = 34 }: ModelIconProps): React.JSX.Ele
       )}
 
       {vendor === 'openai' && (
-        <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6} fill="none">
+        <svg viewBox="0 0 24 24" width={size * 0.72} height={size * 0.72} fill="none">
           <circle cx="12" cy="12" r="8" stroke="#10A37F" strokeWidth="2" strokeDasharray="6 3" />
           <circle cx="12" cy="12" r="3" fill="#10A37F" />
         </svg>
       )}
 
       {vendor === 'generic' && (
-        <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="none">
+        <svg viewBox="0 0 24 24" width={size * 0.72} height={size * 0.72} fill="none">
           <path
             d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3z"
             stroke="#9CA3AF"

@@ -6,6 +6,7 @@ import { DownloadManager, type DownloadItem } from './components/DownloadManager
 import { ModelSelectorModal } from './components/ModelSelectorModal'
 import { ChatContextMenu, type ContextMenuTarget } from './components/ChatContextMenu'
 import { ChatSettingsPopover } from './components/ChatSettingsPopover'
+import talosLogo from '../../../resources/talos-icon-nobg.png'
 
 type SystemStats = Awaited<ReturnType<typeof window.api.getSystemStats>>
 type DownloadedModelInfo = Awaited<ReturnType<typeof window.api.listDownloadedModels>>[number]
@@ -832,9 +833,13 @@ function App(): React.JSX.Element {
           }`}
         >
           {!isSidebarCollapsed && (
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-sm bg-gradient-to-br from-[#7c3aed] to-[#a855f7] shrink-0" />
-              <span className="text-[13px] font-semibold tracking-[-0.01em] text-[#eceef2] truncate">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={talosLogo}
+                alt="TalosLLM"
+                className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_0_8px_rgba(245,180,60,0.22)]"
+              />
+              <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#eceef2] truncate">
                 TalosLLM
               </span>
             </div>
@@ -1433,13 +1438,11 @@ function App(): React.JSX.Element {
               {messages.length === 0 ? (
                 <div className="h-full flex items-center justify-center">
                   <div className="max-w-md text-center flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#15181d] border border-[#272c35] flex items-center justify-center text-[#8a93a2]">
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8">
-                        <rect x="4" y="4" width="16" height="16" rx="3" />
-                        <path d="M9 9h6v6H9z" />
-                        <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
-                      </svg>
-                    </div>
+                    <img
+                      src={talosLogo}
+                      alt="TalosLLM"
+                      className="w-16 h-16 object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.2)]"
+                    />
                     <h2 className="m-0 text-[16px] font-semibold tracking-[-0.015em] text-[#eceef2]">
                       {modelName ? 'Ready for local inference' : 'No model loaded'}
                     </h2>

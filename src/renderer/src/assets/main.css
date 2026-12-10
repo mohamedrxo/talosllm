@@ -19,31 +19,31 @@
 @layer base {
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2e3440 transparent;
+    scrollbar-color: #3a4252 #0b0d10;
   }
 
   *::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
   }
 
   *::-webkit-scrollbar-track {
-    background: transparent;
+    background: #0b0d10;
+    border-left: 1px solid #222730;
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #2e3440;
-    border-radius: 999px;
-    border: 2px solid transparent;
-    background-clip: content-box;
+    background-color: #363d49;
+    border-radius: 0;
+    border: 2px solid #0b0d10;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #424a59;
+    background-color: #4b5568;
   }
 
   *::-webkit-scrollbar-corner {
-    background: transparent;
+    background: #0b0d10;
   }
 
   html,
@@ -56,11 +56,25 @@
     overflow: hidden;
     color-scheme: dark;
     background-color: var(--bg-chassis);
+    background-image: radial-gradient(#1a1e26 1px, transparent 1px);
+    background-size: 16px 16px;
     color: var(--text-primary);
-    font-family: 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    -webkit-font-smoothing: antialiased;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+    letter-spacing: 0.01em;
+    -webkit-font-smoothing: none;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  img {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
   }
 
   code,
@@ -73,6 +87,38 @@
     outline: 2px solid var(--accent-signal);
     outline-offset: 2px;
   }
+}
+
+/* Global Pixel-Art UI Overrides */
+.rounded,
+.rounded-sm,
+.rounded-md,
+.rounded-lg,
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl,
+.rounded-full:not(.animate-spin),
+.rounded-r,
+.rounded-br-sm {
+  border-radius: 0px !important;
+}
+
+.shadow-sm,
+.shadow,
+.shadow-md,
+.shadow-lg,
+.shadow-xl,
+.shadow-2xl {
+  box-shadow: 3px 3px 0px #07080a !important;
+}
+
+button:not(:disabled):active {
+  transform: translate(1px, 1px);
+}
+
+[role='menu'],
+[role='dialog'] > div {
+  box-shadow: 5px 5px 0px #07080a !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -432,7 +432,7 @@ export function ModelSearchView({
                     >
                       <td className="py-2.5 pl-5 pr-3 max-w-[360px]">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <ModelIcon modelId={model.name} size={22} />
+                          <ModelIcon modelId={model.name} size={32} />
                           <span className="truncate font-medium text-[#eceef2]" title={model.name}>
                             {model.displayName || model.name}
                           </span>
@@ -510,7 +510,7 @@ export function ModelSearchView({
                 Are you sure you want to delete this model?
               </p>
               <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-[#111318] border border-[#2a303d]">
-                <ModelIcon modelId={modelToDelete.name} size={28} />
+                <ModelIcon modelId={modelToDelete.name} size={36} />
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="text-[13px] font-semibold text-gray-100 break-all">
                     {modelToDelete.name}
@@ -646,7 +646,7 @@ export function ModelSearchView({
                 onClick={() => void selectModel(m.id)}
               >
                 <div className="flex items-center gap-2.5 w-full">
-                  <ModelIcon modelId={m.id} size={34} />
+                  <ModelIcon modelId={m.id} size={40} />
                   <div className="flex-1 min-w-0 flex flex-col gap-1">
                     <div className="flex justify-between items-baseline gap-2">
                       <span className="text-[13px] font-semibold text-[#eceef2] truncate">
@@ -702,7 +702,7 @@ export function ModelSearchView({
           ) : (
             <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
               <div className="flex items-center gap-3 pr-12">
-                <ModelIcon modelId={modelDetails.id} size={44} />
+                <ModelIcon modelId={modelDetails.id} size={52} />
                 <div>
                   <h2 className="m-0 text-xl font-bold text-gray-100">{modelDetails.displayName}</h2>
                   <span className="text-xs text-gray-400">{modelDetails.id}</span>
@@ -994,7 +994,7 @@ export function ModelSearchView({
               Are you sure you want to delete this model?
             </p>
             <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-[#111318] border border-[#2a303d]">
-              <ModelIcon modelId={modelToDelete.name} size={28} />
+              <ModelIcon modelId={modelToDelete.name} size={36} />
               <div className="flex flex-col gap-0.5 min-w-0">
                 <span className="text-[13px] font-semibold text-gray-100 break-all">
                   {modelToDelete.name}
