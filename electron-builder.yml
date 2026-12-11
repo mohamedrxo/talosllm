@@ -13,14 +13,24 @@ asarUnpack:
   - resources/**
   - node_modules/node-llama-cpp/**
   - node_modules/@node-llama-cpp/**
+publish:
+  provider: github
+  owner: mohamedrxo
+  repo: talosllm
 win:
   executableName: talosllm
+  target:
+    - nsis
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: talosllm-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  target:
+    - target: dmg
+      arch:
+        - universal
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
@@ -29,13 +39,16 @@ mac:
     - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: talosllm.${ext}
 linux:
   target:
     - AppImage
     - deb
+  artifactName: talosllm.${ext}
   maintainer: TalosLLM <noreply@talosllm.app>
   category: Utility
-appImage:
-  artifactName: ${name}-${version}.${ext}
+  syncDesktopName: true
+  desktop:
+    entry:
+      StartupWMClass: talosllm
 npmRebuild: false
