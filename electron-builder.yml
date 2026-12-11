@@ -32,6 +32,7 @@ mac:
       arch:
         - universal
   x64ArchFiles: "**/*"
+  mergeASARs: false
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
