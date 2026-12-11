@@ -31,7 +31,7 @@ mac:
     - target: dmg
       arch:
         - universal
-  x64ArchFiles: "**/node_modules/@node-llama-cpp/**"
+  x64ArchFiles: "**/*"
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
