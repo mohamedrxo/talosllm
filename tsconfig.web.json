@@ -13,6 +13,9 @@
     "paths": {
       "@renderer/*": [
         "src/renderer/src/*"
+      ],
+      "@lobe-icons/*": [
+        "node_modules/@lobehub/icons/es/*"
       ]
     }
   }
