@@ -2,6 +2,8 @@
 
 A cross-platform desktop application for running local LLMs, built with Electron, React, TypeScript, and [`node-llama-cpp`](https://github.com/withcatai/node-llama-cpp).
 
+![TalosLLM Interface](resources/Screenshot_20261212_102418.png)
+
 ## Download
 
 Get the latest release for your platform:
