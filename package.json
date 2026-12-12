@@ -26,6 +26,8 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
+    "@lobehub/icons": "^6.21.0",
+    "@lobehub/ui": "^6.29.8",
     "highlight.js": "^11.12.0",
     "node-llama-cpp": "^3.22.4",
     "react-markdown": "^10.1.0",

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ModelIcon } from './ModelIcon'
 
 type DownloadedModelInfo = Awaited<ReturnType<typeof window.api.listDownloadedModels>>[number]
 type SortKey = 'recency' | 'size' | 'downloaded'
@@ -232,6 +233,7 @@ export function ModelSelectorModal({
                         title="Currently loaded"
                       />
                     )}
+                    <ModelIcon modelId={model.name} size={24} />
                     <span className="text-[13.5px] font-medium text-[#eceef2] truncate" title={model.name}>
                       {model.displayName}
                     </span>

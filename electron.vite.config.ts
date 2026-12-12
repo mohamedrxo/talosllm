@@ -18,7 +18,8 @@ export default defineConfig({
   renderer: {
     resolve: {
       alias: {
-        '@renderer': resolve('src/renderer/src')
+        '@renderer': resolve('src/renderer/src'),
+        '@lobe-icons': resolve('node_modules/@lobehub/icons/es')
       }
     },
     plugins: [react(), tailwindcss()]
