@@ -830,21 +830,9 @@ function App(): React.JSX.Element {
       >
         <div
           className={`flex items-center ${
-            isSidebarCollapsed ? 'justify-center' : 'justify-between px-1.5'
+            isSidebarCollapsed ? 'justify-center' : 'justify-start px-1.5'
           }`}
         >
-          {!isSidebarCollapsed && (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={talosLogo}
-                alt="TalosLLM"
-                className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_0_8px_rgba(245,180,60,0.22)]"
-              />
-              <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#eceef2] truncate">
-                TalosLLM
-              </span>
-            </div>
-          )}
           <button
             type="button"
             className="inline-flex items-center justify-center p-1.5 rounded-lg text-[#7d8694] hover:bg-[#1c2027] hover:text-[#eceef2] cursor-pointer transition-colors"
@@ -1445,7 +1433,7 @@ function App(): React.JSX.Element {
                     <img
                       src={talosLogo}
                       alt="TalosLLM"
-                      className="w-16 h-16 object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.2)]"
+                      className="w-36 h-36 object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.2)]"
                     />
                     <h2 className="m-0 text-[16px] font-semibold tracking-[-0.015em] text-[#eceef2]">
                       {modelName ? 'Ready for local inference' : 'No model loaded'}
