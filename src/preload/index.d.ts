@@ -37,6 +37,11 @@ export interface HFModelSummary {
   tags: string[]
 }
 
+export interface HFSearchResult {
+  models: HFModelSummary[]
+  nextCursor: string | null
+}
+
 export interface HFGgufFile {
   filename: string
   sizeBytes: number
@@ -113,7 +118,11 @@ export interface LocalLLMAPI {
   onModelLoaded: (callback: (result: LoadModelResult) => void) => () => void
   getSystemStats: () => Promise<SystemStats>
   openModelSearch: () => Promise<void>
-  searchHFModels: (query: string, sort?: HFSortOption) => Promise<HFModelSummary[]>
+  searchHFModels: (
+    query: string,
+    sort?: HFSortOption,
+    cursor?: string | null
+  ) => Promise<HFSearchResult>
   getHFModelDetails: (repoId: string) => Promise<HFModelDetails>
   listDownloadedModels: () => Promise<DownloadedModelInfo[]>
   deleteDownloadedModel: (modelPath: string) => Promise<void>

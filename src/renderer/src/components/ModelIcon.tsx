@@ -43,6 +43,7 @@ import Snowflake from '@lobe-icons/Snowflake/components/Color.mjs'
 import Spark from '@lobe-icons/Spark/components/Color.mjs'
 import Stability from '@lobe-icons/Stability/components/Color.mjs'
 import Stepfun from '@lobe-icons/Stepfun/components/Mono.mjs'
+import Unsloth from '@lobe-icons/Unsloth/components/Color.mjs'
 import Upstage from '@lobe-icons/Upstage/components/Color.mjs'
 import Yi from '@lobe-icons/Yi/components/Color.mjs'
 import Zhipu from '@lobe-icons/Zhipu/components/Color.mjs'
@@ -53,6 +54,7 @@ interface ModelIconProps {
 }
 
 const MODEL_ICON_RULES: Array<{ pattern: RegExp; Icon: IconType }> = [
+  { pattern: /unsloth/, Icon: Unsloth },
   { pattern: /deepseek/, Icon: DeepSeek },
   { pattern: /dolphin/, Icon: Dolphin },
   { pattern: /hermes|nous/, Icon: NousResearch },

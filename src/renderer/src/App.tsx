@@ -4,6 +4,7 @@ import { ResourceCircle, ResourceGraph } from './components/ResourceGraph'
 import { ChatMessageContent } from './components/ChatMessageContent'
 import { DownloadManager, type DownloadItem } from './components/DownloadManager'
 import { ModelSelectorModal } from './components/ModelSelectorModal'
+import { ModelIcon } from './components/ModelIcon'
 import { ChatContextMenu, type ContextMenuTarget } from './components/ChatContextMenu'
 import { ChatSettingsPopover } from './components/ChatSettingsPopover'
 import talosLogo from '../../../resources/talos-icon-nobg.png'
@@ -1365,8 +1366,11 @@ function App(): React.JSX.Element {
                   {isLoadingModel ? (
                     <span className="truncate font-mono text-[12.5px]">Loading model...</span>
                   ) : modelName ? (
-                    <span className="truncate font-mono text-[12.5px]">
-                      {modelName.replace(/\.gguf$/i, '')}
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ModelIcon modelId={modelName} size={22} />
+                      <span className="truncate font-mono text-[12.5px]">
+                        {modelName.replace(/\.gguf$/i, '')}
+                      </span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 truncate">

@@ -24,6 +24,11 @@ export interface HFModelSummary {
   tags: string[]
 }
 
+export interface HFSearchResult {
+  models: HFModelSummary[]
+  nextCursor: string | null
+}
+
 export interface HFGgufFile {
   filename: string
   sizeBytes: number
@@ -119,6 +124,18 @@ function formatDisplayName(repoId: string): string {
     .replace(/[-_]?gguf$/i, '')
     .replace(/[-_]+/g, ' ')
     .trim()
+}
+
+function extractNextCursor(linkHeader: string | null): string | null {
+  if (!linkHeader) return null
+  const match = linkHeader.match(/<([^>]+)>;\s*rel="next"/i)
+  if (!match) return null
+  try {
+    const url = new URL(match[1], 'https://huggingface.co')
+    return url.searchParams.get('cursor')
+  } catch {
+    return null
+  }
 }
 
 function formatParamsCount(total?: number, repoId?: string): string | null {
@@ -293,7 +310,11 @@ class HuggingFaceService {
     }
   }
 
-  async searchModels(query: string, sort: HFSortOption = 'downloads'): Promise<HFModelSummary[]> {
+  async searchModels(
+    query: string,
+    sort: HFSortOption = 'downloads',
+    cursor?: string | null
+  ): Promise<HFSearchResult> {
     const trimmed = query.trim()
     const params = new URLSearchParams({
       filter: 'gguf',
@@ -304,14 +325,18 @@ class HuggingFaceService {
     if (trimmed) {
       params.set('search', trimmed)
     }
+    if (cursor) {
+      params.set('cursor', cursor)
+    }
 
     const response = await safeFetch(`https://huggingface.co/api/models?${params.toString()}`)
     if (!response.ok) {
       throw new Error(`Hugging Face search failed (${response.status} ${response.statusText})`)
     }
 
+    const nextCursor = extractNextCursor(response.headers.get('link'))
     const data = (await response.json()) as HFApiModelItem[]
-    return data.map((item) => {
+    const models = data.map((item) => {
       const author = item.id.includes('/') ? item.id.split('/')[0] : 'huggingface'
       return {
         id: item.id,
@@ -323,6 +348,8 @@ class HuggingFaceService {
         tags: extractInterestingTags(item.tags, item.id)
       }
     })
+
+    return { models, nextCursor }
   }
 
   async getModelDetails(repoId: string): Promise<HFModelDetails> {

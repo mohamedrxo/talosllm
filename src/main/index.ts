@@ -198,9 +198,12 @@ app.whenReady().then(() => {
   })
 
   // Hugging Face model discovery & download handlers
-  ipcMain.handle('hf:search-models', async (_event, query: string, sort?: HFSortOption) => {
-    return await huggingFaceService.searchModels(query, sort)
-  })
+  ipcMain.handle(
+    'hf:search-models',
+    async (_event, query: string, sort?: HFSortOption, cursor?: string | null) => {
+      return await huggingFaceService.searchModels(query, sort, cursor)
+    }
+  )
 
   ipcMain.handle('hf:get-model-details', async (_event, repoId: string) => {
     return await huggingFaceService.getModelDetails(repoId)

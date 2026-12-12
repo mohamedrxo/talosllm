@@ -38,6 +38,11 @@ export interface HFModelSummary {
   tags: string[]
 }
 
+export interface HFSearchResult {
+  models: HFModelSummary[]
+  nextCursor: string | null
+}
+
 export interface HFGgufFile {
   filename: string
   sizeBytes: number
@@ -114,7 +119,11 @@ export interface LocalLLMAPI {
   onModelLoaded: (callback: (result: LoadModelResult) => void) => () => void
   getSystemStats: () => Promise<SystemStats>
   openModelSearch: () => Promise<void>
-  searchHFModels: (query: string, sort?: HFSortOption) => Promise<HFModelSummary[]>
+  searchHFModels: (
+    query: string,
+    sort?: HFSortOption,
+    cursor?: string | null
+  ) => Promise<HFSearchResult>
   getHFModelDetails: (repoId: string) => Promise<HFModelDetails>
   listDownloadedModels: () => Promise<DownloadedModelInfo[]>
   deleteDownloadedModel: (modelPath: string) => Promise<void>
@@ -167,8 +176,8 @@ const api: LocalLLMAPI = {
   },
   getSystemStats: () => ipcRenderer.invoke('system:get-stats'),
   openModelSearch: () => ipcRenderer.invoke('window:open-model-search'),
-  searchHFModels: (query: string, sort?: HFSortOption) =>
-    ipcRenderer.invoke('hf:search-models', query, sort),
+  searchHFModels: (query: string, sort?: HFSortOption, cursor?: string | null) =>
+    ipcRenderer.invoke('hf:search-models', query, sort, cursor),
   getHFModelDetails: (repoId: string) => ipcRenderer.invoke('hf:get-model-details', repoId),
   listDownloadedModels: () => ipcRenderer.invoke('hf:list-downloaded'),
   deleteDownloadedModel: (modelPath: string) => ipcRenderer.invoke('hf:delete-model', modelPath),

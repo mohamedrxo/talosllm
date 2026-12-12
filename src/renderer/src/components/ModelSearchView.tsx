@@ -8,7 +8,7 @@ import { CapabilityBadge } from './CapabilityBadge'
 import type { DownloadItem } from './DownloadManager'
 
 export type HFSortOption = NonNullable<Parameters<typeof window.api.searchHFModels>[1]>
-type HFModelSummary = Awaited<ReturnType<typeof window.api.searchHFModels>>[number]
+type HFModelSummary = Awaited<ReturnType<typeof window.api.searchHFModels>>['models'][number]
 type HFModelDetails = Awaited<ReturnType<typeof window.api.getHFModelDetails>>
 type DownloadedModelInfo = Awaited<ReturnType<typeof window.api.listDownloadedModels>>[number]
 
@@ -58,7 +58,10 @@ export function ModelSearchView({
 }: ModelSearchViewProps): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [models, setModels] = useState<HFModelSummary[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [isSearching, setIsSearching] = useState(false)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const searchSeqRef = useRef(0)
 
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null)
   const [modelDetails, setModelDetails] = useState<HFModelDetails | null>(null)
@@ -126,12 +129,20 @@ export function ModelSearchView({
   }
 
   const runSearch = async (searchQuery: string, sortBy: HFSortOption): Promise<void> => {
+    const seq = ++searchSeqRef.current
     setIsSearching(true)
+    setIsLoadingMore(false)
+    setNextCursor(null)
     setError(null)
     try {
-      const results = await window.api.searchHFModels(searchQuery, sortBy)
+      const { models: results, nextCursor: cursor } = await window.api.searchHFModels(
+        searchQuery,
+        sortBy
+      )
+      if (seq !== searchSeqRef.current) return
       setIsOffline(false)
       setModels(results)
+      setNextCursor(cursor)
       if (results.length > 0) {
         void selectModel(results[0].id)
       } else {
@@ -139,9 +150,48 @@ export function ModelSearchView({
         setModelDetails(null)
       }
     } catch (err) {
-      handleRequestError(err, 'Failed to search Hugging Face.')
+      if (seq === searchSeqRef.current) {
+        handleRequestError(err, 'Failed to search Hugging Face.')
+      }
     } finally {
-      setIsSearching(false)
+      if (seq === searchSeqRef.current) {
+        setIsSearching(false)
+      }
+    }
+  }
+
+  const loadMoreModels = async (): Promise<void> => {
+    if (!nextCursor || isLoadingMore || isSearching || isOffline) return
+    const seq = searchSeqRef.current
+    setIsLoadingMore(true)
+    try {
+      const { models: more, nextCursor: cursor } = await window.api.searchHFModels(
+        query.trim(),
+        sort,
+        nextCursor
+      )
+      if (seq !== searchSeqRef.current) return
+      setModels((prev) => {
+        const seen = new Set(prev.map((m) => m.id))
+        const unique = more.filter((m) => !seen.has(m.id))
+        return [...prev, ...unique]
+      })
+      setNextCursor(cursor)
+    } catch (err) {
+      if (seq === searchSeqRef.current) {
+        handleRequestError(err, 'Failed to load more models.')
+      }
+    } finally {
+      if (seq === searchSeqRef.current) {
+        setIsLoadingMore(false)
+      }
+    }
+  }
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>): void => {
+    const el = e.currentTarget
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) {
+      void loadMoreModels()
     }
   }
 
@@ -175,13 +225,16 @@ export function ModelSearchView({
           }
           return
         }
+        const seq = ++searchSeqRef.current
         setIsSearching(true)
+        setIsLoadingMore(false)
+        setNextCursor(null)
         setError(null)
         try {
           const trimmed = query.trim()
           if (trimmed.includes('/') && !trimmed.includes(' ')) {
             const details = await window.api.getHFModelDetails(trimmed)
-            if (!active) return
+            if (!active || seq !== searchSeqRef.current) return
             setIsOffline(false)
             setSelectedModelId(details.id)
             setModelDetails(details)
@@ -189,10 +242,14 @@ export function ModelSearchView({
               details.files.find((f) => f.quantization === 'Q4_K_M') ?? details.files[0] ?? null
             setSelectedFilename(preferred ? preferred.filename : '')
           } else {
-            const results = await window.api.searchHFModels(trimmed, sort)
-            if (!active) return
+            const { models: results, nextCursor: cursor } = await window.api.searchHFModels(
+              trimmed,
+              sort
+            )
+            if (!active || seq !== searchSeqRef.current) return
             setIsOffline(false)
             setModels(results)
+            setNextCursor(cursor)
             if (results.length > 0) {
               const details = await window.api.getHFModelDetails(results[0].id)
               if (!active) return
@@ -633,7 +690,10 @@ export function ModelSearchView({
             </div>
           </form>
 
-          <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5">
+          <div
+            className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5"
+            onScroll={handleListScroll}
+          >
             {models.map((m) => (
               <button
                 key={m.id}
@@ -671,6 +731,12 @@ export function ModelSearchView({
                 </div>
               </button>
             ))}
+            {isLoadingMore && (
+              <div className="py-3 flex items-center justify-center gap-2 text-[12px] text-[#7d8694]">
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-[#3a4252] border-t-[#a855f7] animate-spin" />
+                <span>Loading more models...</span>
+              </div>
+            )}
             {!isSearching && models.length === 0 && (
               <div className="p-4 text-center text-[13px] text-[#7d8694]">
                 No matching GGUF models found.
