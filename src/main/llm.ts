@@ -6,15 +6,25 @@ import type {
   LlamaContext,
   LlamaModel
 } from 'node-llama-cpp'
+import { getCloudProviderById, streamCloudChat } from './cloudProviders'
 
 export interface LoadModelResult {
   modelPath: string
   modelName: string
+  providerName?: string
+  isCloud?: boolean
 }
 
 export interface SendMessageOptions {
   temperature?: number
   systemPrompt?: string
+}
+
+interface CloudTarget {
+  providerId: string
+  providerName: string
+  modelId: string
+  modelName: string
 }
 
 class LocalLLMService {
@@ -25,6 +35,8 @@ class LocalLLMService {
   private session: LlamaChatSession | null = null
   private currentModelPath: string | null = null
   private currentSystemPrompt: string | undefined = undefined
+  private activeCloudTarget: CloudTarget | null = null
+  private cloudHistory: Array<{ role: 'user' | 'assistant'; content: string }> = []
   private abortController: AbortController | null = null
   private generating = false
 
@@ -72,6 +84,8 @@ class LocalLLMService {
     }
 
     await this.disposeModelResources()
+    this.activeCloudTarget = null
+    this.cloudHistory = []
 
     const { LlamaChatSession } = await import('node-llama-cpp')
     const llama = await this.ensureLlama()
@@ -94,6 +108,44 @@ class LocalLLMService {
     }
   }
 
+  async loadCloudModel(
+    providerId: string,
+    modelId: string,
+    modelName?: string,
+    systemPrompt?: string
+  ): Promise<LoadModelResult> {
+    if (this.generating) {
+      this.stopGeneration()
+    }
+
+    const provider = await getCloudProviderById(providerId)
+    if (!provider) {
+      throw new Error('Cloud provider not found.')
+    }
+    if (!provider.apiKey) {
+      throw new Error(`No API key configured for ${provider.name}.`)
+    }
+
+    await this.disposeModelResources()
+
+    const displayName = modelName?.trim() || modelId
+    this.activeCloudTarget = {
+      providerId: provider.id,
+      providerName: provider.name,
+      modelId,
+      modelName: displayName
+    }
+    this.cloudHistory = []
+    this.currentSystemPrompt = systemPrompt?.trim() || undefined
+
+    return {
+      modelPath: `cloud:${provider.id}:${modelId}`,
+      modelName: `${provider.name} · ${displayName}`,
+      providerName: provider.name,
+      isCloud: true
+    }
+  }
+
   async sendMessage(
     prompt: string,
     options: SendMessageOptions,
@@ -104,8 +156,54 @@ class LocalLLMService {
     tokensPerSecond: number
     durationSeconds: number
   }> {
+    if (this.activeCloudTarget) {
+      if (this.generating) {
+        throw new Error('Generation is already in progress.')
+      }
+
+      const provider = await getCloudProviderById(this.activeCloudTarget.providerId)
+      if (!provider || !provider.apiKey) {
+        throw new Error('Cloud provider API key is missing or was removed.')
+      }
+
+      const normalizedPrompt = options.systemPrompt?.trim() || undefined
+      this.currentSystemPrompt = normalizedPrompt
+      const messagesForApi = [...this.cloudHistory, { role: 'user' as const, content: prompt }]
+
+      this.generating = true
+      this.abortController = new AbortController()
+      const signal = this.abortController.signal
+
+      let assistantText = ''
+      try {
+        const result = await streamCloudChat({
+          provider,
+          modelId: this.activeCloudTarget.modelId,
+          messages: messagesForApi,
+          systemPrompt: normalizedPrompt,
+          temperature: options.temperature,
+          signal,
+          onToken: (chunk) => {
+            assistantText += chunk
+            onToken(chunk)
+          }
+        })
+
+        if (assistantText) {
+          this.cloudHistory = [
+            ...messagesForApi,
+            { role: 'assistant', content: assistantText }
+          ]
+        }
+        return result
+      } finally {
+        this.generating = false
+        this.abortController = null
+      }
+    }
+
     if (!this.session || !this.context) {
-      throw new Error('No model loaded. Please select a .gguf model first.')
+      throw new Error('No model loaded. Please select a model or connect a cloud API first.')
     }
 
     if (this.generating) {
@@ -194,6 +292,13 @@ class LocalLLMService {
       this.stopGeneration()
     }
 
+    if (this.activeCloudTarget) {
+      this.cloudHistory = []
+      this.currentSystemPrompt =
+        systemPrompt !== undefined ? systemPrompt.trim() || undefined : this.currentSystemPrompt
+      return
+    }
+
     if (!this.context) {
       this.currentSystemPrompt = systemPrompt?.trim() || undefined
       return
@@ -211,6 +316,13 @@ class LocalLLMService {
   ): Promise<void> {
     if (this.generating) {
       this.stopGeneration()
+    }
+
+    if (this.activeCloudTarget) {
+      this.cloudHistory = messages.filter((m) => m.content.trim().length > 0)
+      this.currentSystemPrompt =
+        systemPrompt !== undefined ? systemPrompt.trim() || undefined : this.currentSystemPrompt
+      return
     }
 
     if (!this.context || !this.session) {
@@ -237,6 +349,14 @@ class LocalLLMService {
   }
 
   getModelInfo(): LoadModelResult | null {
+    if (this.activeCloudTarget) {
+      return {
+        modelPath: `cloud:${this.activeCloudTarget.providerId}:${this.activeCloudTarget.modelId}`,
+        modelName: `${this.activeCloudTarget.providerName} · ${this.activeCloudTarget.modelName}`,
+        providerName: this.activeCloudTarget.providerName,
+        isCloud: true
+      }
+    }
     if (!this.currentModelPath) return null
     return {
       modelPath: this.currentModelPath,

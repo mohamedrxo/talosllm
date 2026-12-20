@@ -400,6 +400,35 @@ function App(): React.JSX.Element {
     }
   }
 
+  const loadCloudModelFromProvider = async (
+    providerId: string,
+    modelId: string,
+    cloudModelName: string
+  ): Promise<void> => {
+    if (isLoadingModel || isGenerating) return
+    setError(null)
+    setIsLoadingModel(true)
+    setIsModelMenuOpen(false)
+
+    try {
+      const result = await window.api.loadCloudModel(
+        providerId,
+        modelId,
+        cloudModelName,
+        systemPrompt
+      )
+      setModelName(result.modelName)
+      if (activeChat && activeChat.messages.length > 0) {
+        await window.api.syncChatHistory(activeChat.messages, systemPrompt)
+      }
+      setActiveView('chat')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load cloud model.')
+    } finally {
+      setIsLoadingModel(false)
+    }
+  }
+
   const handleStartDownload = (url: string, filename: string, sizeBytes = 0): void => {
     setDownloads((prev) => {
       const existing = prev.find((d) => d.filename === filename)
@@ -1763,6 +1792,9 @@ function App(): React.JSX.Element {
         recentMap={modelRecencyMap}
         onClose={() => setIsModelMenuOpen(false)}
         onSelectModel={(modelPath) => void loadModelFromPath(modelPath)}
+        onSelectCloudModel={(providerId, modelId, cloudModelName) =>
+          void loadCloudModelFromProvider(providerId, modelId, cloudModelName)
+        }
         onOpenLibrary={() => {
           setIsModelMenuOpen(false)
           setActiveView('library')

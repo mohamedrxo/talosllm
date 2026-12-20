@@ -5,6 +5,13 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/talos-icon-nobg.png?asset'
 import { llmService, type SendMessageOptions } from './llm'
 import { getSystemStats } from './systemStats'
+import {
+  deleteCloudProvider,
+  fetchCloudModels,
+  listCloudProviders,
+  saveCloudProvider,
+  type CloudProviderPreset
+} from './cloudProviders'
 import { huggingFaceService, type HFSortOption } from './huggingface'
 
 let mainWindow: BrowserWindow | null = null
@@ -139,6 +146,52 @@ app.whenReady().then(() => {
       }
     }
     return result
+  })
+
+  ipcMain.handle(
+    'llm:load-cloud-model',
+    async (
+      _event,
+      providerId: string,
+      modelId: string,
+      modelName?: string,
+      systemPrompt?: string
+    ) => {
+      const result = await llmService.loadCloudModel(providerId, modelId, modelName, systemPrompt)
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('llm:model-loaded', result)
+        }
+      }
+      return result
+    }
+  )
+
+  ipcMain.handle('cloud:list-providers', async () => {
+    return await listCloudProviders()
+  })
+
+  ipcMain.handle(
+    'cloud:save-provider',
+    async (
+      _event,
+      input: {
+        id?: string
+        preset?: CloudProviderPreset
+        name?: string
+        apiKey?: string
+      }
+    ) => {
+      return await saveCloudProvider(input)
+    }
+  )
+
+  ipcMain.handle('cloud:delete-provider', async (_event, id: string) => {
+    await deleteCloudProvider(id)
+  })
+
+  ipcMain.handle('cloud:fetch-models', async (_event, providerId: string) => {
+    return await fetchCloudModels(providerId)
   })
 
   ipcMain.handle(

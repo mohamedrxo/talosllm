@@ -3,6 +3,30 @@ import { ElectronAPI } from '@electron-toolkit/preload'
 export interface LoadModelResult {
   modelPath: string
   modelName: string
+  providerName?: string
+  isCloud?: boolean
+}
+
+export type CloudProviderPreset = 'openrouter'
+export type CloudApiFormat = 'openai'
+
+export interface PublicCloudProvider {
+  id: string
+  preset: CloudProviderPreset
+  name: string
+  baseUrl: string
+  apiFormat: CloudApiFormat
+  hasApiKey: boolean
+  maskedKey: string
+}
+
+export interface CloudModelInfo {
+  id: string
+  name: string
+  providerId: string
+  providerName: string
+  contextLength?: number
+  isFree: boolean
 }
 
 export interface SendMessageOptions {
@@ -100,6 +124,21 @@ export interface ExportChatPayload {
 export interface LocalLLMAPI {
   selectModel: () => Promise<string | null>
   loadModel: (path: string, systemPrompt?: string) => Promise<LoadModelResult>
+  loadCloudModel: (
+    providerId: string,
+    modelId: string,
+    modelName?: string,
+    systemPrompt?: string
+  ) => Promise<LoadModelResult>
+  listCloudProviders: () => Promise<PublicCloudProvider[]>
+  saveCloudProvider: (input: {
+    id?: string
+    preset?: CloudProviderPreset
+    name?: string
+    apiKey?: string
+  }) => Promise<PublicCloudProvider>
+  deleteCloudProvider: (id: string) => Promise<void>
+  fetchCloudModels: (providerId: string) => Promise<CloudModelInfo[]>
   sendMessage: (
     prompt: string,
     options?: SendMessageOptions
