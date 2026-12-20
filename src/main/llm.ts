@@ -19,6 +19,7 @@ export interface SendMessageOptions {
 
 class LocalLLMService {
   private llama: Llama | null = null
+  private llamaInitPromise: Promise<Llama> | null = null
   private model: LlamaModel | null = null
   private context: LlamaContext | null = null
   private session: LlamaChatSession | null = null
@@ -27,6 +28,44 @@ class LocalLLMService {
   private abortController: AbortController | null = null
   private generating = false
 
+  private async ensureLlama(): Promise<Llama> {
+    if (this.llama) {
+      return this.llama
+    }
+    if (!this.llamaInitPromise) {
+      this.llamaInitPromise = (async () => {
+        const { getLlama } = await import('node-llama-cpp')
+        const instance = await getLlama()
+        this.llama = instance
+        return instance
+      })()
+    }
+    return this.llamaInitPromise
+  }
+
+  async getGpuCompatibility(): Promise<{
+    compatible: boolean
+    backend: string | false
+    deviceNames: string[]
+  }> {
+    try {
+      const llama = await this.ensureLlama()
+      const compatible = Boolean(llama.gpu) && llama.supportsGpuOffloading
+      const deviceNames = compatible ? await llama.getGpuDeviceNames() : []
+      return {
+        compatible,
+        backend: llama.gpu,
+        deviceNames
+      }
+    } catch {
+      return {
+        compatible: false,
+        backend: false,
+        deviceNames: []
+      }
+    }
+  }
+
   async loadModel(modelPath: string, systemPrompt?: string): Promise<LoadModelResult> {
     if (this.generating) {
       this.stopGeneration()
@@ -34,13 +73,10 @@ class LocalLLMService {
 
     await this.disposeModelResources()
 
-    const { getLlama, LlamaChatSession } = await import('node-llama-cpp')
+    const { LlamaChatSession } = await import('node-llama-cpp')
+    const llama = await this.ensureLlama()
 
-    if (!this.llama) {
-      this.llama = await getLlama()
-    }
-
-    this.model = await this.llama.loadModel({ modelPath })
+    this.model = await llama.loadModel({ modelPath })
     this.context = await this.model.createContext()
 
     const normalizedPrompt = systemPrompt?.trim() || undefined

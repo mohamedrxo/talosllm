@@ -3,6 +3,7 @@ interface ResourceGraphProps {
   valueText: string
   history: number[]
   color: string
+  title?: string
   highThreshold?: number
 }
 
@@ -11,6 +12,7 @@ export function ResourceGraph({
   valueText,
   history,
   color,
+  title,
   highThreshold = 85
 }: ResourceGraphProps): React.JSX.Element {
   const width = 180
@@ -42,7 +44,10 @@ export function ResourceGraph({
   const gradientId = `grad-${label.toLowerCase().replace(/[^a-z0-9]/g, '')}`
 
   return (
-    <div className="flex flex-col gap-1.5 px-2.5 py-2 rounded-lg bg-[#0f1114] border border-[#272c35]">
+    <div
+      className="flex flex-col gap-1.5 px-2.5 py-2 rounded-lg bg-[#0f1114] border border-[#272c35]"
+      title={title}
+    >
       <div className="flex items-center justify-between gap-1.5">
         <span className="text-[11px] font-medium text-[#7d8694]">{label}</span>
         <span
