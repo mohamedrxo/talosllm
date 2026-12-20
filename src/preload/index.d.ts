@@ -20,6 +20,8 @@ export interface DonePayload {
 
 export interface SystemStats {
   cpuPercent: number
+  gpuPercent: number | null
+  gpuName?: string
   ramUsedBytes: number
   ramTotalBytes: number
   ramPercent: number

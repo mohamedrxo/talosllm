@@ -160,7 +160,7 @@ function App(): React.JSX.Element {
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null)
-  const [cpuHistory, setCpuHistory] = useState<number[]>([])
+  const [computeHistory, setComputeHistory] = useState<number[]>([])
   const [ramHistory, setRamHistory] = useState<number[]>([])
 
   const messagesContainerRef = useRef<HTMLElement | null>(null)
@@ -311,7 +311,11 @@ function App(): React.JSX.Element {
         const stats = await window.api.getSystemStats()
         if (active) {
           setSystemStats(stats)
-          setCpuHistory((prev) => [...prev.slice(-29), stats.cpuPercent])
+          const computePercent =
+            typeof stats.gpuPercent === 'number' && Number.isFinite(stats.gpuPercent)
+              ? stats.gpuPercent
+              : stats.cpuPercent
+          setComputeHistory((prev) => [...prev.slice(-29), computePercent])
           setRamHistory((prev) => [...prev.slice(-29), stats.ramPercent])
         }
       } catch {
@@ -1277,37 +1281,50 @@ function App(): React.JSX.Element {
 
         <div className="mt-auto pt-2.5 border-t border-[#272c35] shrink-0">
           {systemStats &&
-            (isSidebarCollapsed ? (
-              <div className="flex flex-col items-center gap-2.5 py-0.5">
-                <ResourceCircle
-                  label="CPU"
-                  percent={systemStats.cpuPercent}
-                  color="#5ba4cf"
-                  title={`CPU ${systemStats.cpuPercent}%`}
-                />
-                <ResourceCircle
-                  label="RAM"
-                  percent={systemStats.ramPercent}
-                  color="#a855f7"
-                  title={`RAM ${formatGB(systemStats.ramUsedBytes)}/${formatGB(systemStats.ramTotalBytes)} GB (${systemStats.ramPercent}%)`}
-                />
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <ResourceGraph
-                  label="CPU"
-                  valueText={`${systemStats.cpuPercent}%`}
-                  history={cpuHistory}
-                  color="#5ba4cf"
-                />
-                <ResourceGraph
-                  label="RAM"
-                  valueText={`${formatGB(systemStats.ramUsedBytes)}/${formatGB(systemStats.ramTotalBytes)} GB (${systemStats.ramPercent}%)`}
-                  history={ramHistory}
-                  color="#a855f7"
-                />
-              </div>
-            ))}
+            (() => {
+              const hasGpu =
+                typeof systemStats.gpuPercent === 'number' && Number.isFinite(systemStats.gpuPercent)
+              const computeLabel = hasGpu ? 'GPU' : 'CPU'
+              const computePercent = hasGpu ? systemStats.gpuPercent! : systemStats.cpuPercent
+              const computeColor = hasGpu ? '#10b981' : '#5ba4cf'
+              const computeTitle =
+                hasGpu && systemStats.gpuName
+                  ? `GPU (${systemStats.gpuName}) ${computePercent}%`
+                  : `${computeLabel} ${computePercent}%`
+
+              return isSidebarCollapsed ? (
+                <div className="flex flex-col items-center gap-2.5 py-0.5">
+                  <ResourceCircle
+                    label={computeLabel}
+                    percent={computePercent}
+                    color={computeColor}
+                    title={computeTitle}
+                  />
+                  <ResourceCircle
+                    label="RAM"
+                    percent={systemStats.ramPercent}
+                    color="#a855f7"
+                    title={`RAM ${formatGB(systemStats.ramUsedBytes)}/${formatGB(systemStats.ramTotalBytes)} GB (${systemStats.ramPercent}%)`}
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <ResourceGraph
+                    label={computeLabel}
+                    valueText={`${computePercent}%`}
+                    history={computeHistory}
+                    color={computeColor}
+                    title={computeTitle}
+                  />
+                  <ResourceGraph
+                    label="RAM"
+                    valueText={`${formatGB(systemStats.ramUsedBytes)}/${formatGB(systemStats.ramTotalBytes)} GB (${systemStats.ramPercent}%)`}
+                    history={ramHistory}
+                    color="#a855f7"
+                  />
+                </div>
+              )
+            })()}
         </div>
       </aside>
 
