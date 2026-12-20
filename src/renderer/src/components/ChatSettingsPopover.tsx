@@ -204,22 +204,22 @@ export function ChatSettingsPopover({
 
             {/* Footer */}
             <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#272c35] bg-[#15181d]">
-              <span className="text-[11px] text-[#7d8694] hidden sm:inline">
-                Esc to close · Applies to next message &amp; new chats
+              <span className="text-[11px] text-[#7d8694] hidden sm:inline min-w-0 truncate">
+                Esc to close
               </span>
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex items-center gap-2 ml-auto shrink-0">
                 <button
                   type="button"
                   onClick={onResetDefaults}
                   disabled={!isModified}
-                  className="px-2.5 py-1 rounded-md border border-[#2e3440] bg-[#1c2027] text-[#b4bcc8] text-xs font-medium cursor-pointer hover:bg-[#222730] hover:text-[#eceef2] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                  className="h-8 px-3 inline-flex items-center justify-center whitespace-nowrap rounded-md border border-[#2e3440] bg-[#1c2027] text-[#b4bcc8] text-xs font-medium cursor-pointer hover:bg-[#222730] hover:text-[#eceef2] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                 >
                   Reset Defaults
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-3 py-1 rounded-md bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-xs font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] transition-colors"
+                  className="h-8 px-4 inline-flex items-center justify-center whitespace-nowrap rounded-md bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white text-xs font-semibold cursor-pointer hover:from-[#6d28d9] hover:to-[#9333ea] transition-colors"
                 >
                   Done
                 </button>
