@@ -6,7 +6,7 @@ export interface ChatFolderOption {
 }
 
 export type ContextMenuTarget =
-  | { type: 'chat'; chatId: string; currentFolderId?: string }
+  | { type: 'chat'; chatId: string; currentFolderId?: string; isPinned?: boolean }
   | { type: 'folder'; folderId: string }
 
 interface ChatContextMenuProps {
@@ -14,6 +14,7 @@ interface ChatContextMenuProps {
   position: { x: number; y: number }
   folders: ChatFolderOption[]
   onClose: () => void
+  onTogglePinChat: (chatId: string) => void
   onRename: (target: ContextMenuTarget) => void
   onDuplicateChat: (chatId: string) => void
   onMoveChatToFolder: (chatId: string, folderId: string | undefined) => void
@@ -27,6 +28,7 @@ export function ChatContextMenu({
   position,
   folders,
   onClose,
+  onTogglePinChat,
   onRename,
   onDuplicateChat,
   onMoveChatToFolder,
@@ -113,6 +115,30 @@ export function ChatContextMenu({
         </>
       ) : (
         <>
+          <button
+            type="button"
+            onMouseEnter={() => setOpenSubmenu(null)}
+            className="w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[#222730] hover:text-white cursor-pointer transition-colors"
+            onClick={() => {
+              onTogglePinChat(target.chatId)
+              onClose()
+            }}
+          >
+            <span>{target.isPinned ? 'Unpin' : 'Pin'}</span>
+            <svg
+              viewBox="0 0 24 24"
+              width="13"
+              height="13"
+              fill={target.isPinned ? 'currentColor' : 'none'}
+              stroke="currentColor"
+              strokeWidth="1.9"
+              className="opacity-80"
+            >
+              <path d="M12 17v5" />
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+            </svg>
+          </button>
+
           <button
             type="button"
             onMouseEnter={() => setOpenSubmenu(null)}

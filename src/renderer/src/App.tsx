@@ -58,6 +58,7 @@ interface ChatThread {
   messages: ChatMessage[]
   updatedAt: number
   folderId?: string
+  pinned?: boolean
 }
 
 interface ChatFolder {
@@ -123,6 +124,7 @@ function App(): React.JSX.Element {
   const [folders, setFolders] = useState<ChatFolder[]>(loadInitialFolders)
   const [activeChatId, setActiveChatId] = useState<string>(() => chats[0].id)
   const [chatSearch, setChatSearch] = useState('')
+  const [isPinnedFolderCollapsed, setIsPinnedFolderCollapsed] = useState(false)
   const [contextMenu, setContextMenu] = useState<{
     target: ContextMenuTarget
     position: { x: number; y: number }
@@ -642,6 +644,12 @@ function App(): React.JSX.Element {
     )
   }
 
+  const handleTogglePinChat = (chatId: string): void => {
+    setChats((prev) =>
+      prev.map((c) => (c.id === chatId ? { ...c, pinned: !c.pinned } : c))
+    )
+  }
+
   const handleCommitRename = (): void => {
     if (!editingItem) return
     const trimmed = editingValue.trim()
@@ -1033,7 +1041,12 @@ function App(): React.JSX.Element {
                       onContextMenu={(e) => {
                         e.preventDefault()
                         setContextMenu({
-                          target: { type: 'chat', chatId: chat.id, currentFolderId: chat.folderId },
+                          target: {
+                            type: 'chat',
+                            chatId: chat.id,
+                            currentFolderId: chat.folderId,
+                            isPinned: Boolean(chat.pinned)
+                          },
                           position: { x: e.clientX, y: e.clientY }
                         })
                       }}
@@ -1076,7 +1089,8 @@ function App(): React.JSX.Element {
                                 target: {
                                   type: 'chat',
                                   chatId: chat.id,
-                                  currentFolderId: chat.folderId
+                                  currentFolderId: chat.folderId,
+                                  isPinned: Boolean(chat.pinned)
                                 },
                                 position: { x: rect.right + 4, y: rect.top }
                               })
@@ -1096,7 +1110,9 @@ function App(): React.JSX.Element {
                   )
                 }
 
-                const rootChats = filteredChats.filter(
+                const pinnedChats = filteredChats.filter((c) => c.pinned)
+                const unpinnedChats = filteredChats.filter((c) => !c.pinned)
+                const rootChats = unpinnedChats.filter(
                   (c) => !c.folderId || !folders.some((f) => f.id === c.folderId)
                 )
 
@@ -1106,8 +1122,55 @@ function App(): React.JSX.Element {
 
                 return (
                   <>
+                    {pinnedChats.length > 0 && (
+                      <div className="flex flex-col gap-0.5 rounded-lg">
+                        <div
+                          className="group flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-[12.5px] text-[#b4bcc8] hover:bg-[#1c2027]/70 hover:text-[#eceef2] cursor-pointer transition-colors"
+                          onClick={() => setIsPinnedFolderCollapsed((prev) => !prev)}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="12"
+                              height="12"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              className={`shrink-0 text-gray-500 transition-transform ${
+                                isPinnedFolderCollapsed ? '' : 'rotate-90'
+                              }`}
+                            >
+                              <polyline points="9 18 15 12 9 6" />
+                            </svg>
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="14"
+                              height="14"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              className="shrink-0 text-[#a855f7]"
+                            >
+                              <path d="M12 17v5" />
+                              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                            </svg>
+                            <span className="truncate font-medium">Pinned</span>
+                          </div>
+                          <span className="text-[10px] text-gray-500 mr-0.5 shrink-0">
+                            {pinnedChats.length}
+                          </span>
+                        </div>
+
+                        {!isPinnedFolderCollapsed && (
+                          <div className="flex flex-col gap-0.5">
+                            {pinnedChats.map((chat) => renderChatRow(chat, true))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {folders.map((folder) => {
-                      const folderChats = filteredChats.filter((c) => c.folderId === folder.id)
+                      const folderChats = unpinnedChats.filter((c) => c.folderId === folder.id)
                       if (chatSearch.trim() && folderChats.length === 0) return null
                       const isEditingFolder =
                         editingItem?.type === 'folder' && editingItem.id === folder.id
@@ -1719,6 +1782,7 @@ function App(): React.JSX.Element {
         position={contextMenu?.position ?? { x: 0, y: 0 }}
         folders={folders.map((f) => ({ id: f.id, name: f.name }))}
         onClose={() => setContextMenu(null)}
+        onTogglePinChat={handleTogglePinChat}
         onRename={(target) => {
           if (target.type === 'chat') {
             const c = chats.find((item) => item.id === target.chatId)
