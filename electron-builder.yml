@@ -17,6 +17,7 @@ publish:
   provider: github
   owner: mohamedrxo
   repo: talosllm
+  releaseType: release
 win:
   executableName: talosllm
   target:
